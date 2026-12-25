@@ -9,7 +9,7 @@ pages, puts them in your game folder and keeps them up to date. It needs no GitH
 
 ![The Addons page](docs/img/addons.jpg)
 
-OwO Craft is a parody by the guild OwO on Medivh. It is not the RavenCraft Launcher and not made by the RavenCraft team. It doesn't start or update the game.
+OwO Craft is a parody by medarrow (Paliri/Mishi) and the guild OwO on Medivh. It is not the RavenCraft Launcher and not made by the RavenCraft team. It doesn't start or update the game.
 
 ## Download
 
