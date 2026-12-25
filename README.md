@@ -13,8 +13,6 @@ OwO Craft is a parody by medarrow (Paliri/Mishi) and the guild OwO on Medivh. It
 
 ## Download
 
-*Not released yet: these downloads work from version 1.0 on.*
-
 - **Windows:** [OwOCraft.exe](https://github.com/medarrow/OwOCraft/releases/latest/download/OwOCraft.exe). It isn't signed, so Windows may say it protected your PC: "More info", then "Run anyway".
 - **Mac:** [OwOCraft-mac.zip](https://github.com/medarrow/OwOCraft/releases/latest/download/OwOCraft-mac.zip). Open the zip, drag OwO Craft to your Applications and open it.
   The first time your Mac says it can't check the app, because it isn't registered with Apple: click Done, then System Settings > Privacy & Security > "Open Anyway". Only once.
