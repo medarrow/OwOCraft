@@ -229,12 +229,23 @@ static partial class Setup {
 #else
     static readonly string Me = Application.ExecutablePath;
 #endif
+#if UNIX
+    // The parts of .NET are in the file of this program too, and are read from there when they are first used. Once another file has taken its place that goes wrong, so all of them are read before
+    static void Ready() {
+        var known = new HashSet<string>(); var left = new Queue<System.Reflection.Assembly>(); left.Enqueue(System.Reflection.Assembly.GetExecutingAssembly());
+        while (left.Count > 0) foreach (var n in left.Dequeue().GetReferencedAssemblies()) if (known.Add(n.Name)) try { left.Enqueue(System.Reflection.Assembly.Load(n)); } catch (Exception) { }      // some are named but not in it
+        using (var p = Process.GetCurrentProcess()) known.Add(p.Id.ToString());
+    }
+#endif
     public static void Renew(Release r, string game, Action<int, string> step) {
 #if UNIX
         // A Mac runs an app straight from the downloads as a copy that can't be changed, until it is moved
         if (OperatingSystem.IsMacOS() && Me.Contains("/AppTranslocation/")) throw new Problem("Move OwO Craft to your Applications folder first (drag it there in Finder), open it from there and update again.");
 #endif
         byte[] b = Web.Program(r, step); step(95, "Starting the new version..."); string t = Me + ".new", old = Me + ".old"; bool aside = false;
+#if UNIX
+        Ready();
+#endif
         try {
             File.WriteAllBytes(t, b); File.Delete(old); File.Move(Me, old); aside = true; File.Move(t, Me);
 #if UNIX
