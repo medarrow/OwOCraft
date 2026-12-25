@@ -1,0 +1,6 @@
+build/
+.scratch/
+plan.md
+__pycache__/
+src/unix/bin/
+src/unix/obj/

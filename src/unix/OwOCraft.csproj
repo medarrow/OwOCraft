@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- OwO Craft for Mac and Linux: dotnet publish -c Release -r osx-x64 (or linux-x64) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>OwOCraft</AssemblyName>
+    <RootNamespace>OwO</RootNamespace>
+    <DefineConstants>$(DefineConstants);SETUP;UNIX;$(OwoExtra)</DefineConstants>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>SYSLIB0014;CA1416;CS0162;IL2026;IL3050;IL3000</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;../Mods.cs;../Core.cs;../Worgen.cs" />
+    <EmbeddedResource Include="page.html" LogicalName="page.html" />
+    <EmbeddedResource Include="../../docs/mods.json" LogicalName="mods.json" />
+    <EmbeddedResource Include="../client.txt" LogicalName="client.txt" />
+    <EmbeddedResource Include="../files.txt" LogicalName="files.txt" />
+    <EmbeddedResource Include="../skin/*.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../skin/hero.jpg" LogicalName="hero.jpg" />
+  </ItemGroup>
+</Project>

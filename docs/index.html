@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OwO Craft</title>
+<meta name="description" content="An OwO mod updater to work alongside the official RavenCraft Launcher."><meta property="og:title" content="OwO Craft"><meta property="og:description" content="An OwO mod updater to work alongside the official RavenCraft Launcher."><meta property="og:image" content="https://medarrow.github.io/OwOCraft/img/addons.jpg"><meta name="theme-color" content="#3a2a44"><link rel="icon" href="img/icon.png">
+<style>
+:root{color-scheme:dark;--gold:#deb058;--pale:#d6cebf;--dim:#a2967f;--head:#f0e8d6;--serif:"Palatino Linotype",Palatino,P052,"URW Palladio L","Book Antiqua",Georgia,serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 200px,#43304f,#17131b 900px) #17131b;color:var(--pale);font:16px/1.55 "Segoe UI",system-ui,"Noto Sans",sans-serif}
+main{position:relative;max-width:1120px;margin:0 auto;padding:0 12px 40px}#logo{display:block;margin:0 auto -62px;width:300px;height:auto;position:relative;z-index:2}
+#frame{border:28px solid transparent;border-image:url(img/ring.png) 56/28px repeat;background:url(img/dark.png) 0 0/256px border-box;border-radius:6px;padding:72px 18px 20px}
+h1{font:bold 26px/1.3 var(--serif);color:var(--head);text-align:center;margin:0 auto 8px;max-width:24em;text-wrap:balance}h2{font:bold 24px var(--serif);color:var(--head);margin:44px 0 12px;border-bottom:1px solid #5c4622;padding-bottom:6px}h3{font:bold 18px/1.3 var(--serif);color:var(--head);margin:0}
+p{margin:0 0 12px}.lead{text-align:center;max-width:44em;margin:0 auto 22px}a{color:#f0ce82}code{font:13px/1.5 Consolas,Menlo,monospace}
+.btn{display:inline-block;font:bold 15px var(--serif);text-transform:uppercase;text-decoration:none;color:#ece9e6;text-shadow:0 1px 2px #000;border:2px solid #0a0807;border-radius:4px;padding:8px 16px;background:linear-gradient(#885826,#462a14);box-shadow:inset 0 0 0 1px #6f6558,inset 0 0 0 2px #be8c3e;cursor:pointer}.btn:hover{background:linear-gradient(#a87032,#5a3618)}[aria-disabled]{opacity:.6;pointer-events:none}.btn.big{font-size:24px;color:#f6d592;padding:14px 34px}
+:focus-visible{outline:2px solid #ffe6a8;outline-offset:2px}
+.panel{background:rgba(6,5,6,.5);border:1px solid #524a3c;border-radius:7px;box-shadow:inset 0 0 0 2px #14110f,inset 0 0 0 3px #28221c;padding:18px}
+#get{max-width:760px;margin:0 auto 26px;text-align:center}.os{display:flex;justify-content:center;gap:8px;margin-bottom:18px;flex-wrap:wrap}.os button{font:bold 15px var(--serif);background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:6px 16px;cursor:pointer}.os button[aria-selected=true]{color:var(--head);border-color:var(--gold)}.os button:hover{color:var(--head)}
+.small{font-size:14px;color:var(--dim);margin:12px 0 0}
+#slides{position:relative;margin:0 auto;max-width:880px;aspect-ratio:670/412;border:1px solid #0a0909;box-shadow:0 0 0 1px #c4963e,0 0 0 3px #62461c,0 0 0 9px #35353a}#slides img{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}#slides img.on{opacity:1}#slides .a{position:absolute;top:calc(50% - 22px);width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer}#slides .a:hover .g{fill:#ceff78}#dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:10px}#dots button{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--gold);background:#0c0a0a;padding:0;cursor:pointer}#dots button[aria-current=true]{background:radial-gradient(#96d848 4px,#0c0a0a 5px)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.tools input,.tools select{font:inherit;background:#161414;color:var(--head);border:1px solid #5c4622;padding:7px 10px;min-width:0}.tools input{flex:1 1 220px}
+#mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;padding:0;margin:0;list-style:none}#mods li{display:flex;flex-direction:column;gap:4px;padding:14px 16px;font-size:15px;line-height:1.45}#mods h3 a{color:inherit;text-decoration:none}#mods h3 a:hover{text-decoration:underline}.by{font-size:13px;color:var(--dim)}.meta{margin-top:auto;padding-top:4px;font-size:13px;font-weight:600;color:var(--dim);display:flex;gap:12px;flex-wrap:wrap}.need{color:#f09a74}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.shot{display:block;width:100%;height:auto;border-radius:4px}dt{font:bold 17px var(--serif);color:var(--head);margin-top:14px}dd{margin:2px 0 0}#foot{text-align:center;color:var(--dim);font-size:14px;margin-top:40px}
+@media(max-width:760px){.two{grid-template-columns:1fr}#frame{padding:64px 2px 12px}h1{font-size:21px}#logo{width:240px;margin-bottom:-50px}.btn.big{font-size:19px;padding:12px 20px}}@media(prefers-reduced-motion:reduce){#slides img{transition:none}}
+</style></head><body><main>
+<img id="logo" src="img/logo.png" width="470" height="357" alt="OwO Craft: a snow leopard with purple hair, her tail curled around her">
+<div id="frame">
+<h1>An OwO mod updater to work alongside the official RavenCraft Launcher</h1>
+<p class="lead">Tick the mods you want and press one button. OwO Craft gets them from their GitHub pages, puts them in your game folder and keeps them up to date. It needs no GitHub account or token.</p>
+<section id="get" class="panel" aria-label="Download">
+ <div class="os" role="tablist"><button role="tab" data-os="win">Windows</button><button role="tab" data-os="mac">Mac</button><button role="tab" data-os="linux">Linux</button></div>
+ <div data-for="win"><a class="btn big" href="https://github.com/medarrow/OwOCraft/releases/latest/download/OwOCraft.exe">Download for Windows</a><p class="small">About 1 MB, nothing to install. It isn't signed, so Windows may say it protected your PC: click "More info", then "Run anyway".</p></div>
+ <div data-for="mac"><a class="btn big" href="https://github.com/medarrow/OwOCraft/releases/latest/download/OwOCraft-mac.zip">Download for Mac</a><p class="small">Open the zip, drag OwO Craft to your Applications and open it. It shows itself in your browser and ends when you close that page. For the game in CrossOver, Whisky or another Wine.</p>
+ <p class="small"><b>The first time</b> your Mac says it can't check the app, because it isn't registered with Apple. Click Done, open System Settings, Privacy &amp; Security, scroll down and click "Open Anyway". After that it opens like any other app.</p></div>
+ <div data-for="linux"><a class="btn big" href="https://github.com/medarrow/OwOCraft/releases/latest/download/OwOCraft-linux.tar.gz">Download for Linux</a><p class="small">Unpack it and double-click OwOCraft in the new folder. If your file manager asks, choose Run; in GNOME you may have to right-click it and choose "Run as a Program". It shows itself in your browser and ends when you close that page. 64-bit, for the game in Wine, Lutris, Bottles or Proton.</p></div>
+</section>
+<div id="slides" role="region" aria-roledescription="carousel" aria-label="News pictures" hidden></div>
+<h2 id="list">The mods</h2>
+<div class="tools"><input type="search" id="seek" placeholder="Search" aria-label="Search the mods"><select id="kind" aria-label="Category"><option value="">All categories</option></select></div>
+<ul id="mods"></ul><p id="none" hidden></p>
+<h2>How it works</h2>
+<div class="two"><img class="shot" src="img/addons.jpg" width="1500" height="1089" loading="lazy" alt="The Addons page of OwO Craft: available mods on the left, installed ones on the right"><div>
+<p>It finds your game folder by itself. On the pages <b>Addons</b> and <b>Client</b> you tick what you want, and the big button installs it. When something has an update, the same button gets it.</p>
+<p>The version from before an update is kept, so you can go back with one click.</p>
+<p>Mods that you or the RavenCraft Launcher installed are left alone unless you ask OwO Craft to look after them. Folders you work on yourself with git are never touched.</p></div></div>
+<h2>Questions</h2>
+<dl><dt>Does it replace the RavenCraft Launcher?</dt><dd>No. It doesn't start or update the game. Keep the official launcher for that, and for mods like ClassicAPI and SuperWoW that some of ours need.</dd>
+<dt>How do I remove everything?</dt><dd>Settings, then "Remove all". Your settings in the game stay. Then delete OwOCraft itself.</dd>
+<dt>It can't find my game.</dt><dd>Choose the folder with WoW.exe in it under Settings. Or put OwO Craft itself in that folder: it looks there first.</dd>
+<dt>Can my mod be in it?</dt><dd><a href="https://github.com/medarrow/OwOCraft/issues/new?title=Mod+suggestion">Suggest it on GitHub</a>.</dd>
+<dt>Something is broken.</dt><dd><a href="https://github.com/medarrow/OwOCraft/issues">Tell us here</a>, with what it said.</dd></dl>
+<p id="foot">OwO Craft is a parody by the guild OwO on Medivh. It is not the RavenCraft Launcher, and not made by the RavenCraft team.<br><a href="https://github.com/medarrow/OwOCraft">OwO Craft on GitHub</a></p>
+</div></main>
+<script>
+const $=i=>document.getElementById(i),el=(t,s,p,c)=>{const e=document.createElement(t);e.textContent=s;if(c)e.className=c;p.append(e);return e};
+function os(o){document.querySelectorAll('[data-os]').forEach(b=>b.setAttribute('aria-selected',b.dataset.os==o));document.querySelectorAll('[data-for]').forEach(b=>b.hidden=b.dataset.for!=o)}
+document.querySelectorAll('[data-os]').forEach(b=>b.onclick=()=>os(b.dataset.os));const ua=navigator.userAgent;os(/Mac/.test(ua)&&!/iPhone|iPad/.test(ua)?'mac':/Linux|X11/.test(ua)&&!/Android/.test(ua)?'linux':'win');
+fetch('version.txt').then(r=>{if(!r.ok)document.querySelectorAll('.btn.big').forEach(b=>{b.removeAttribute('href');b.setAttribute('aria-disabled','true');b.textContent='Coming soon'})}).catch(()=>{});      // nothing released yet
+let mods=[];
+function show(){const q=$('seek').value.trim().toLowerCase(),c=$('kind').value,l=mods.filter(m=>(!c||m.category==c)&&(!q||(m.name+' '+m.text+' '+m.by+' '+m.category).toLowerCase().includes(q)));$('mods').replaceChildren();l.forEach(m=>{const i=el('li','',$('mods'),'panel'),h=el('h3','',i),a=el('a',m.name,h);a.href='https://github.com/'+m.repo;el('div','by '+m.by,i,'by');el('div',m.text,i);const t=el('div','',i,'meta');el('span',(m.kind=='client'?'Client mod':'Addon')+' \u00B7 '+m.category,t);if(m.needs)el('span','Needs '+m.needs.map(n=>n.replace(/\|/g,' or ').replace('tails','OwO Tails')).join(' and '),t,'need')});$('none').hidden=l.length>0;$('none').textContent=mods.length?'No mod matches that.':'The list of mods could not be loaded. Reload the page, or look on GitHub.'}
+fetch('mods.json').then(r=>r.json()).then(j=>{mods=j.mods;[...new Set(mods.map(m=>m.category))].sort().forEach(c=>$('kind').add(new Option(c,c)));show()}).catch(show);$('seek').oninput=$('kind').onchange=show;
+fetch('banners/banners.txt').then(r=>r.ok?r.text():'').then(t=>{const l=t.split('\n').map(x=>x.trim().split('|')).filter(x=>x.length==3&&/^[\w.-]+\.(jpg|png)$/.test(x[1])).slice(0,8),p=$('slides');if(!l.length)return;p.hidden=false;let at=0,next=0;const pics=l.map((x,i)=>{const e=new Image;e.alt=x[2];if(i)e.loading='lazy';e.src='banners/'+x[1];p.append(e);return e});
+ const go=n=>{at=(n+l.length)%l.length;next=Date.now()+9000;pics.forEach((e,i)=>{e.classList.toggle('on',i==at);e.setAttribute('aria-hidden',i!=at)});d&&[...d.children].forEach((e,i)=>e.setAttribute('aria-current',i==at))};let d=null;
+ if(l.length>1){[['left','Previous picture','M26 14 16 22 26 30Z',-1],['right','Next picture','M18 14 28 22 18 30Z',1]].forEach(b=>{const e=el('button','',p,'a');e.style[b[0]]='-26px';e.setAttribute('aria-label',b[1]);e.innerHTML='<svg viewBox="0 0 44 44" width="44" height="44"><path d="M1 22 22 1 43 22 22 43Z" fill="#0a0909"/><path d="M3 22 22 3 41 22 22 41Z" fill="#55555c"/><path d="M9 22 22 9 35 22 22 35Z" fill="#141212" stroke="#deb058" stroke-width="1.6"/><path class="g" d="'+b[2]+'" fill="#8ecc42"/></svg>';e.onclick=()=>go(at+b[3])});d=el('div','',p);d.id='dots';l.forEach((x,i)=>{const e=el('button','',d);e.setAttribute('aria-label','Picture '+(i+1));e.onclick=()=>go(i)})}
+ go(0);if(l.length>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(p.matches(':hover')||p.contains(document.activeElement))next=Math.max(next,Date.now()+4000);else if(Date.now()>next)go(at+1)},300)}).catch(()=>{});
+</script></body></html>

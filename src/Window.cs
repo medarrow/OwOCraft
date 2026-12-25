@@ -1,0 +1,149 @@
+// OwOCraft.exe: installs, updates and removes the mods of the guild OwO, to use alongside the official RavenCraft launcher.
+// Everything comes from public pages on GitHub with ordinary links: no account, no token, and no limit on how often. What it does is in Mods.cs and Core.cs; this is the window.
+//   OwOCraft.exe                                  a window
+//   OwOCraft.exe /quiet ...                       without one, see App.Quiet
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("OwO Craft")]
+[assembly: AssemblyProduct("OwO Craft")]
+[assembly: AssemblyVersion(Setup.Mine + ".0.0")]
+
+static partial class Setup {
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [STAThread] static int Main(string[] a) {
+        if (a.Length >= 3 && a[0] == "/quiet") return App.Quiet(a); try { SetProcessDPIAware(); } catch (Exception) { }      // or Windows would stretch the window on a sharp screen
+#if TEST
+        if (a.Length > 0 && a[0] == "/updated") { Tidy(); File.WriteAllText(Me + ".ran", Mine + "|" + string.Join("|", a.Skip(1))); return 0; }
+#endif
+        Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+#if TEST
+        if (a.Length >= 3 && a[0] == "/picture") { Window.Picture(a[1], a[2], a.Length > 3 ? a[3] : "", a.Length > 4 ? a[4] : "", a.Length > 5 ? int.Parse(a[5]) : 0); return 0; }
+#endif
+        Application.Run(new Window(a.Length > 1 && a[0] == "/updated" ? a[1] : null)); return 0;
+    }
+}
+
+class Window : Form {
+    const string Home = "https://github.com/medarrow/OwOCraft";
+    readonly App app = new App(); readonly TextBox game = new TextBox(), seek = new TextBox(); readonly Label now = new Label { AutoEllipsis = true, UseMnemonic = false }, say = new Label { UseMnemonic = false }, note = new Label(), where = new Label(), mind = new Label(), about = new Label(); readonly Tick betas = new Tick(), still = new Tick(); readonly Slides slides = new Slides(); readonly Paper paper = new Paper(); readonly Meter bar = new Meter(); readonly Shelf[] shelves = { new Shelf(), new Shelf() };
+    readonly LinkLabel more = new LinkLabel(); readonly Knob go = new Knob { Kind = Knob.Kinds.Big }, browse = new Knob { Text = "Browse..." }, none = new Knob { Text = "Remove all..." }, renew = new Knob { Text = "Update this program" }, look = new Knob(), site = new Knob { Text = "GitHub" }, bug = new Knob { Text = "Bug report" }, kind = new Knob(), check = new Knob { Text = "Check updates" }, suggest = new Knob { Text = "Suggest a mod" };
+    readonly Knob less = new Knob { Kind = Knob.Kinds.Sign, Text = "-" }, shut = new Knob { Kind = Knob.Kinds.Sign, Text = "x" }; readonly Knob[] tabs = new Knob[4], subs = new Knob[2]; int page, sub, told; string shown = "?", slid = "?", category = ""; bool wearing;
+
+    static void Open(string url) { if (url.StartsWith("https://")) try { Process.Start(url); } catch (Exception) { MessageBox.Show(url, "OwO Craft"); } }
+    [DllImport("user32.dll")] static extern bool ReleaseCapture(); [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, IntPtr b); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, string b);
+    void Drag(object s, MouseEventArgs e) { if (Skin.Craft && e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } }      // as if by its title bar
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; if (Skin.Craft) p.Style |= 0xA0000; return p; } }      // the taskbar can still minimize it
+    public Window(string chosen) {      // chosen: the game folder from before this program updated itself
+        Skin.Craft = Setup.Look_ != "simple"; Text = "OwO Craft " + Setup.Mine; Scale_(); Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 12 * Skin.K, GraphicsUnit.Pixel); DoubleBuffered = true; ResizeRedraw = true; try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+        for (int i = 0; i < 4; ++i) { int n = i; tabs[i] = new Knob { Kind = Knob.Kinds.Tab, Text = new[] { "Home", "Addons", "Client", "Settings" }[i] }; tabs[i].Click += (s, e) => Turn(n); }
+        for (int i = 0; i < 2; ++i) { int n = i; subs[i] = new Knob { Kind = Knob.Kinds.Sub, Text = new[] { "What's New", "Installed" }[i] }; subs[i].Click += (s, e) => { sub = n; Show_(); }; }
+        where.Text = "The folder with WoW.exe"; more.Text = "The game needs VanillaFixes to load client mods. Get it here"; mind.Text = "Takes out what OwO Craft installed. Your settings in the game and all other mods stay as they are.";
+        about.Text = "OwO Craft " + Setup.Mine + " by medarrow and the guild OwO. It needs no GitHub account or token, and does nothing while it is closed.\nWhat it installed is written down in OwOCraft.txt in your game folder; the versions from before an update are kept in OwOCraft.backup."; note.Text = "A parody by the guild OwO, to use alongside the official RavenCraft launcher. It doesn't start or update the game.";
+        betas.Text = "Also offer beta versions of OwO Tails: new things sooner, but they can have bugs"; betas.Checked = Setup.Betas; betas.CheckedChanged += (s, e) => { Setup.Betas = betas.Checked; app.Check(); }; still.Text = "Keep the home pictures still: no animation, no turning by themselves"; still.Checked = slides.Still = Setup.Still; still.CheckedChanged += (s, e) => { Setup.Still = slides.Still = still.Checked; };
+        Controls.AddRange(new Control[] { seek, kind, check, suggest, shelves[0], shelves[1], go, betas, still, slides, game, browse, renew, site, bug, look, none, more, paper, bar, now, say, note, where, mind, about, less, shut }); Controls.AddRange(tabs); Controls.AddRange(subs);
+        browse.Click += (s, e) => { using (var d = new FolderBrowserDialog { Description = "The folder with WoW.exe", SelectedPath = game.Text }) if (d.ShowDialog(this) == DialogResult.OK) game.Text = d.SelectedPath; };
+        more.LinkClicked += (s, e) => Open(Setup.LoaderPage); site.Click += (s, e) => Open(Home); bug.Click += (s, e) => Open(Home + "/issues"); renew.Click += (s, e) => app.Renew(); check.Click += (s, e) => { app.Check(); app.Pictures(); }; suggest.Click += (s, e) => Open(Home + "/issues/new?title=Mod+suggestion"); less.Click += (s, e) => WindowState = FormWindowState.Minimized; shut.Click += (s, e) => Close();
+        look.Click += (s, e) => { Setup.Look_ = Skin.Craft ? "simple" : "craft"; Wear(!Skin.Craft); }; foreach (var c in new Control[] { this, now, say, note, where, mind, about }) c.MouseDown += Drag; seek.HandleCreated += (s, e) => SendMessage(seek.Handle, 0x1501, (IntPtr)1, "Search"); seek.TextChanged += (s, e) => { foreach (var x in shelves) x.Top_(); Show_(); };
+        kind.Click += (s, e) => { var m = new ContextMenuStrip { ShowImageMargin = false }; foreach (string c in new[] { "" }.Concat(app.Rows().Where(r => !r.Mod.Client).Select(r => r.Mod.Category).Distinct().OrderBy(x => x))) { string v = c; m.Items.Add(c == "" ? "All categories" : c).Click += (t, f) => { category = v; foreach (var x in shelves) x.Top_(); Show_(); }; } m.Show(kind, 0, kind.Height); };
+        foreach (var x in shelves) x.Did += Did; game.TextChanged += (s, e) => app.Choose(game.Text.Trim()); go.Click += (s, e) => Go(); none.Click += (s, e) => { app.None(); if (app.Leaving().Count > 0) Go(); }; Activated += (s, e) => { if (!app.Busy) app.Look(); };
+        FormClosing += (s, e) => { if (app.Busy) { e.Cancel = true; say.Text = "One moment, still busy..."; } }; StartPosition = FormStartPosition.CenterScreen; app.Game = chosen ?? Setup.Find(); game.Text = app.Game; game.Select(0, 0); Wear(Skin.Craft); ActiveControl = go; app.Look(); if (app.Tails.Problem != "") page = 3; Show_();
+        app.Changed += () => { if (Interlocked.Exchange(ref told, 1) == 0) try { BeginInvoke((Action)(() => { told = 0; Show_(); })); } catch (InvalidOperationException) { told = 0; } };      // many changes at once are drawn once
+        Shown += (s, e) => { app.Check(); app.Pictures(); new Thread(Setup.Tidy) { IsBackground = true }.Start(); if (chosen != null) app.Say = "This program is now version " + Setup.Mine + "."; };
+    }
+    static void Scale_() {      // as Windows is set, unless the window wouldn't fit on the screen then
+        float k; using (var g = Graphics.FromHwnd(IntPtr.Zero)) k = g.DpiX / 96;
+#if TEST
+        string t = Environment.GetEnvironmentVariable("OWO_SETUP_SCALE"); if (!string.IsNullOrEmpty(t)) { Skin.K = float.Parse(t, System.Globalization.CultureInfo.InvariantCulture); return; }
+#endif
+        var a = Screen.PrimaryScreen.WorkingArea; Skin.K = Math.Max(.75f, Math.Min(k, Math.Min(a.Width / 1000f, a.Height / 726f)));
+    }
+    void Turn(int n) { if (n == page) return; page = n; seek.Text = ""; category = ""; foreach (var x in shelves) x.Top_(); Show_(); }
+    void Did(string id, string what) {
+        var r = app.Rows().FirstOrDefault(x => x.Mod.Id == id); if (r == null) return; if (what == "open") Open(r.Mod.Page); else if (what == "tick") app.Tick(id, !r.Want); else if (what == "back") app.Back(id); else if (what == "folder") { string f = app.Where(id); if (Directory.Exists(f)) try { Process.Start("explorer.exe", "\"" + f + "\""); } catch (Exception) { } }
+        else if (what == "again") { bool no; if (!r.Can) return; if (!r.Take || Ask("Look after " + r.Mod.Name + "?", r.Mod.Name + " is there already, but OwO Craft didn't install it. It can replace it with the version from its GitHub page and keep it up to date from then on.\n\nThe one you have now is kept in the folder OwOCraft.backup.", "Replace it", false, out no)) app.Again(id); }
+        else if (what == "zip") { if (app.ZipFrom != "web") app.ZipFrom = "web"; else using (var d = new OpenFileDialog { Title = "The zip of the project mod-worgoblin", Filter = "Zip files|*.zip|All files|*.*" }) if (d.ShowDialog(this) == DialogResult.OK) { app.ZipFrom = d.FileName; app.Tick("worgen", true); } Show_(); }
+    }
+    void Go() {
+        var l = app.Leaving(); bool keep = true; if (l.Count > 0) {
+            string t = "This takes out: " + string.Join(", ", l.Select(r => r.Mod.Name)) + "." + (l.Any(r => r.Mod.Id == "tails" || r.Mod.Id == "worgen") && app.Tails.Worgen ? " With the Cataclysm worgen go any voice lines you added yourself." : "") + "\n\nTheir settings in the game and all other mods stay as they are."; if (!Ask("Remove", t, "Remove", l.Any(r => r.Mod.Id == "tails"), out keep)) { foreach (var r in l) app.Tick(r.Mod.Id, true); return; }
+        } app.Go(!keep);
+    }
+    bool Ask(string title, string text, string yes, bool tails, out bool keep) {
+        using (var d = new Form { Text = title, ClientSize = new Size(Skin.S(430), Skin.S(200)), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, Font = Font, BackColor = Color.White }) {
+            var k = new CheckBox { Text = "Keep my saved tails and settings", Checked = true, Bounds = new Rectangle(Skin.S(16), Skin.S(122), Skin.S(390), Skin.S(24)), Visible = tails }; d.Controls.Add(new Label { Text = text, UseMnemonic = false, Bounds = new Rectangle(Skin.S(16), Skin.S(14), Skin.S(398), Skin.S(106)) }); d.Controls.Add(k);
+            var y = new Button { Text = yes, DialogResult = DialogResult.OK, Bounds = new Rectangle(Skin.S(216), Skin.S(156), Skin.S(96), Skin.S(28)) }; var n = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Bounds = new Rectangle(Skin.S(320), Skin.S(156), Skin.S(96), Skin.S(28)) }; d.Controls.Add(y); d.Controls.Add(n); d.AcceptButton = n; d.CancelButton = n; bool ok = d.ShowDialog(this) == DialogResult.OK; keep = !tails || k.Checked; return ok;
+        }
+    }
+    // ---- its size: the sides, the bottom and its corners can be dragged. The plain look has the border of Windows
+    // Windows itself only does this for windows with its own border, so here it is done by hand
+    int held; Point grip; Rectangle from_;
+    static Point Spot(IntPtr l) { return new Point((short)((long)l & 0xFFFF), (short)((long)l >> 16 & 0xFFFF)); }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == 0xA1 && Skin.Craft && (int)m.WParam >= 10 && (int)m.WParam <= 17) { held = (int)m.WParam; grip = Spot(m.LParam); from_ = Bounds; Slides.Quick = true; Activate(); Capture = true; return; }
+        base.WndProc(ref m); if (m.Msg != 0x84 || !Skin.Craft || (int)m.Result != 1) return; var p = PointToClient(Spot(m.LParam));
+        p = Skin.L(p); int W = Skin.L(ClientSize.Width), H = Skin.L(ClientSize.Height); bool low = p.Y >= H - 24, down = p.Y >= H - 13, l = p.X < (low ? 28 : 13), r = p.X >= W - (low ? 28 : 13); if (p.Y < 84 + Skin.Lift) return; if (low && l) m.Result = (IntPtr)16; else if (low && r) m.Result = (IntPtr)17; else if (l) m.Result = (IntPtr)10; else if (r) m.Result = (IntPtr)11; else if (down) m.Result = (IntPtr)15;
+    }
+    protected override void OnMouseMove(MouseEventArgs e) {
+        base.OnMouseMove(e); if (held == 0) return; var p = PointToScreen(e.Location); bool left = held == 10 || held == 16, right = held == 11 || held == 17, down = held >= 15; int x = p.X - grip.X, y = p.Y - grip.Y;
+        int w = Math.Max(MinimumSize.Width, from_.Width + (left ? -x : right ? x : 0)), h = Math.Max(MinimumSize.Height, from_.Height + (down ? y : 0)); var b = new Rectangle(left ? from_.Right - w : from_.X, from_.Y, w, h); if (b != Bounds) { Bounds = b; Update(); }
+    }
+    void Let() { if (held == 0) return; held = 0; Capture = false; Slides.Quick = false; slides.Sharp(); OnResizeEnd(EventArgs.Empty); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Let(); } protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (!Capture) Let(); }
+    protected override void OnClientSizeChanged(EventArgs e) { base.OnClientSizeChanged(e); if (!wearing && tabs[0] != null && WindowState != FormWindowState.Minimized) Show_(); }
+    protected override void OnResizeEnd(EventArgs e) { base.OnResizeEnd(e); if (WindowState == FormWindowState.Normal) Setup.Size_ = Skin.L(ClientSize.Width) + "x" + (Skin.L(ClientSize.Height) - (Skin.Craft ? Skin.Lift : 0)); }
+    // ---- the look
+    void Wear(bool craft) {
+        SuspendLayout(); var mid = new Point(Left + Width / 2, Top + Height / 2); Skin.Craft = craft; Region = null; BackgroundImage = null; wearing = true; Match m = Regex.Match(Setup.Size_, @"^(\d{4})x(\d{3,4})$"); int up = craft ? Skin.Lift : 0; var most = Screen.FromPoint(mid).WorkingArea; Size z = m.Success ? new Size(Math.Max(1000, Math.Min(int.Parse(m.Groups[1].Value), Skin.L(most.Width))), Math.Max(700, Math.Min(int.Parse(m.Groups[2].Value), Skin.L(most.Height) - up - 40))) : new Size(1000, 700);
+        MinimumSize = Size.Empty; WindowState = FormWindowState.Normal; FormBorderStyle = craft ? FormBorderStyle.None : FormBorderStyle.Sizable; MaximizeBox = !craft; MinimumSize = SizeFromClientSize(new Size(Skin.S(1000), Skin.S(700 + up))); ClientSize = new Size(Skin.S(z.Width), Skin.S(z.Height + up)); wearing = false; BackColor = Skin.Ink; ForeColor = Skin.Pale; shown = "?"; now.Font = go.Font = new Font(Font, FontStyle.Bold);
+        foreach (var l in new[] { now, say, note, where, mind, about }) { l.BackColor = Color.Transparent; l.ForeColor = Skin.Pale; } now.ForeColor = Skin.Words; note.ForeColor = where.ForeColor = about.ForeColor = Skin.Dim; more.BackColor = Color.Transparent; more.LinkColor = craft ? Color.FromArgb(240, 206, 130) : Color.FromArgb(0, 0, 238); more.ActiveLinkColor = craft ? Color.White : Color.Red;
+        foreach (var t in new[] { game, seek }) { t.BorderStyle = BorderStyle.None; t.BackColor = Skin.Ink; t.ForeColor = Skin.Words; } look.Text = craft ? "Plain look" : "OwO Craft look"; foreach (var k in new[] { go, browse, none, renew, look, site, bug, kind, check, suggest }.Concat(tabs).Concat(subs)) { k.UseVisualStyleBackColor = true; k.ForeColor = SystemColors.ControlText; }
+        Show_(); ResumeLayout(); if (IsHandleCreated && Visible) { var a = Screen.FromPoint(mid).WorkingArea; Location = new Point(Math.Max(a.Left, Math.Min(a.Right - Width, mid.X - Width / 2)), Math.Max(a.Top, Math.Min(a.Bottom - Height, mid.Y - Height / 2))); } Invalidate(true);
+    }
+    void Put(Control c, bool there, int x, int y, int w, int h) { if (there) { y += Skin.Craft ? Skin.Lift : 0; c.SetBounds(Skin.S(x), Skin.S(y), Skin.S(x + w) - Skin.S(x), Skin.S(y + h) - Skin.S(y)); } if (c.Visible != there || !IsHandleCreated) c.Visible = there; }
+    void Show_() {
+        bool craft = Skin.Craft, home = page == 0, list = page == 1 || page == 2, set = page == 3, busy = app.Busy; var s = app.Tails; if (app.Over) { Close(); return; }
+        int dx = Skin.L(ClientSize.Width) - 1000, dy = Skin.L(ClientSize.Height) - 700 - (craft ? Skin.Lift : 0), side = Skin.Side(dx); string now_ = page + " " + ClientSize; SuspendLayout();
+        if (shown != now_) { shown = now_; var old = Skin.Back; Skin.Page(page, ClientSize); BackgroundImageLayout = ImageLayout.None; BackgroundImage = Skin.Back; if (old != null) old.Dispose(); if (craft) { var was = Region; Region = Skin.Shape(ClientSize); if (was != null) was.Dispose(); } foreach (Control k in Controls) k.Invalidate(); }
+        for (int i = 0; i < 4; ++i) { bool on = i == page; if (tabs[i].Chosen != on) { tabs[i].Chosen = on; tabs[i].Invalidate(); } if (!craft) tabs[i].BackColor = on ? Color.FromArgb(222, 208, 236) : SystemColors.Control; Put(tabs[i], true, 20 + i * 93, 54, 84, 30); } for (int i = 0; i < 2; ++i) { bool on = i == sub; if (subs[i].Chosen != on) { subs[i].Chosen = on; subs[i].Invalidate(); } if (!craft) subs[i].BackColor = on ? Color.FromArgb(222, 208, 236) : SystemColors.Control; Put(subs[i], home, 42 + i * (118 + side / 2), 158, 116 + side / 2, 28); }
+        Put(less, craft, 928 + dx, 108, 22, 22); Put(shut, craft, 956 + dx, 108, 22, 22); Put(site, true, 30, 108, 96, 28); Put(bug, true, 132, 108, 110, 28); Put(renew, app.Newest != null && app.Newest.NewSetup != "", 248, 108, 140, 28); renew.Enabled = !busy;
+        Put(paper, home, 42, 198, 244 + side, 358 + dy); Put(slides, home, 306 + side - Slides.Pad, 154, 670 + dx - side + 2 * Slides.Pad, 412 + dy); if (home) { Fill(); string p = app.Paper(sub); if (paper.Text != p) paper.Text = p; }
+        Put(check, list, 240, 156, 138, 29); Put(suggest, list, 384, 156, 138, 29); check.Enabled = !busy; Put(kind, page == 1, 528 + dx, 156, 160, 29); Put(seek, list, 708 + dx, 162, 254, 18); kind.Text = category == "" ? "All categories" : category;
+        for (int i = 0; i < 2; ++i) { var c = Skin.Column(i, dx, dy); Put(shelves[i], list, c.X + 10, 230, c.Width - 16, c.Height - 41); if (!list) continue; bool there = i == 1; string q = seek.Text.Trim().ToLowerInvariant(); shelves[i].ZipText = app.ZipFrom == "web" ? "I have it as a zip" : "From " + Path.GetFileName(app.ZipFrom) + ". Download it instead"; shelves[i].Empty = s.Problem != "" ? s.Problem : q != "" ? "Nothing here matches \"" + seek.Text.Trim() + "\"." : there ? "None of ours yet. Tick something on the left, then press the big button." : "You have them all.";
+            shelves[i].Set(s.Problem != "" ? new List<Row>() : app.Rows().Where(r => r.Mod.Client == (page == 2) && r.Here.There == there && (category == "" || r.Mod.Category == category) && (q == "" || (r.Mod.Name + " " + r.Mod.Text + " " + r.Mod.By + " " + r.Mod.Category).ToLowerInvariant().Contains(q))).ToList()); }
+        Put(game, set, 54, 232, 624 + dx, 18); Put(browse, set, 698 + dx, 225, 110, 31); Put(where, set, 200, 197, 500, 20); Put(betas, set, 44, 306, 700, 26); Put(still, set, 44, 368, 700, 26); Put(look, set, 44, 399, 130, 31); Put(none, set, 44, 473, 130, 31); Put(mind, set, 190, 480, 760, 20); Put(about, set, 44, 515, 900, 44); game.Enabled = browse.Enabled = betas.Enabled = look.Enabled = !busy; none.Enabled = !busy && app.Rows().Any(r => r.Can && r.Here.There && r.Here.Ours);
+        bool loader = s.Problem == "" && !s.Loader; Put(now, true, 22, 601 + dy, 720 + dx, 32); Put(say, true, 22, 632 + dy, 720 + dx, 30); Put(bar, true, 22, 663 + dy, 700 + dx, 9); Put(more, loader, 22, 675 + dy, 700, 18); Put(note, !loader, 22, 675 + dy, 730, 16); Put(go, true, 756 + dx, 608 + dy, 218, 62);
+        string t = app.Now(); if (now.Text != t) now.Text = t; if (say.Text != app.Say) say.Text = app.Say; if (bar.Value != app.Bar) bar.Value = app.Bar; string b = app.Button(); if (go.Text != b) go.Text = b; go.Enabled = app.Ready() || app.Trouble != "" && app.Newest == null && !busy; ResumeLayout(false);
+    }
+#if TEST
+    [DllImport("user32.dll")] static extern IntPtr GetSystemMenu(IntPtr w, bool b); [DllImport("user32.dll")] static extern uint GetMenuState(IntPtr m, uint id, uint how);
+    protected override bool ShowWithoutActivation { get { return true; } }
+    public static void Picture(string folder, string file, string press, string look, int page) {      // drawn off the screen, after ticking (+id, -id) or pressing (go, renew, look, again:id, none) what is asked
+        var w = new Window(null) { StartPosition = FormStartPosition.Manual, Location = new Point(-5000, -5000), ShowInTaskbar = false }; w.game.Text = folder; w.Wear(look != "simple"); w.page = page % 10; w.sub = page / 10; w.Show_(); w.Show(); w.Location = new Point(-5000, -5000); var t = DateTime.Now.AddSeconds(12);
+        Action<double> wait = x => { var u = DateTime.Now.AddSeconds(x); do { Application.DoEvents(); Thread.Sleep(15); } while (DateTime.Now < u); }; while (DateTime.Now < t && !w.app.Settled) wait(.05); wait(1.2);
+        foreach (string p in press.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) {
+            if (p[0] == '+' || p[0] == '-') w.app.Tick(p.Substring(1), p[0] == '+'); else if (p.StartsWith("find:")) w.seek.Text = p.Substring(5); else if (p == "go") w.app.Go(false); else if (p == "none") w.app.None(); else if (p.StartsWith("drag:")) {      // drag:<x>,<y>,<by x>,<by y>: what Windows sends when a mouse does that; x and y from the lower right corner
+                var d = p.Substring(5).Split(',').Select(int.Parse).ToArray(); var a = new Point(w.Right + d[0], w.Bottom + d[1]); Func<int, int, IntPtr> at = (x, y) => (IntPtr)((y & 0xFFFF) << 16 | x & 0xFFFF); int hit = (int)SendMessage(w.Handle, 0x84, IntPtr.Zero, at(a.X, a.Y)); uint menu = GetMenuState(GetSystemMenu(w.Handle, false), 0xF000, 0); var watch = Stopwatch.StartNew();
+                if (hit >= 10 && hit <= 17) { SendMessage(w.Handle, 0xA1, (IntPtr)hit, at(a.X, a.Y)); for (int i = 1; i <= 20; ++i) { var c = w.PointToClient(new Point(a.X + d[2] * i / 20, a.Y + d[3] * i / 20)); SendMessage(w.Handle, 0x200, (IntPtr)1, at(c.X, c.Y)); } SendMessage(w.Handle, 0x202, IntPtr.Zero, IntPtr.Zero); }
+                File.WriteAllText(file + ".txt", hit + "|" + w.Width + "x" + w.Height + "|" + w.Left + "|" + watch.ElapsedMilliseconds / 20 + " ms|menu " + menu.ToString("X") + "|" + Setup.Size_);
+            } else if (p.StartsWith("size:")) { var z = p.Substring(5).Split('x'); w.ClientSize = new Size(Skin.S(int.Parse(z[0])), Skin.S(int.Parse(z[1]))); } else if (p.StartsWith("back:")) w.app.Back(p.Substring(5)); else if (p.StartsWith("again:")) w.app.Again(p.Substring(6)); else if (p == "renew") w.renew.PerformClick(); else if (p == "look") w.look.PerformClick();
+            do wait(.1); while (w.app.Busy); wait(.2); if (w.IsDisposed) return;
+        }
+        using (var b0 = new Bitmap(w.Width, w.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb)) using (var b = new Bitmap(w.Width, w.Height)) { w.DrawToBitmap(b0, new Rectangle(0, 0, w.Width, w.Height)); using (var g = Graphics.FromImage(b)) g.DrawImage(b0, 0, 0, w.Width, w.Height); if (Skin.Craft) using (var g = Graphics.FromImage(b)) using (var q = Skin.Shape(w.ClientSize)) { g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy; g.ExcludeClip(q); g.Clear(Color.FromArgb(0, 0, 0, 0)); } b.Save(file); }
+    }
+#endif
+    // The pictures from GitHub, newest first, or the built-in one if there are none
+    void Fill() {
+        string v = app.Newest == null ? "" : app.Newest.Version, k = v + "|" + app.Banners.Count; if (k == slid) return; slid = k; var b = new List<Bitmap>(); var t = new List<string>();
+        foreach (var x in app.Banners) try { using (var i = Image.FromStream(new MemoryStream(x.File))) if (i.Width <= 4000 && i.Height <= 4000) { b.Add(new Bitmap(i)); t.Add(x.Text); } } catch (Exception) { } if (b.Count == 0) { b.Add(Skin.Banner(v)); t.Add("OwO Tails " + v + ", now available"); } slides.Set(b, t);
+    }
+}
