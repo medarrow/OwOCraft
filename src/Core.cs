@@ -113,7 +113,7 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.1";
+    public const string Mine = "1.2";
 #endif
 #if UNIX
     public static readonly string File_ = OperatingSystem.IsMacOS() ? "OwOCraft-mac" : "OwOCraft-linux";

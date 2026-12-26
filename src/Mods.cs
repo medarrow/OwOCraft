@@ -183,7 +183,7 @@ class App {
     public List<Row> Rows() { lock (this) return Mods.Select(One).ToList(); }
     Row One(Mod m) {
         var r = new Row { Mod = m }; Here h; if (!here.TryGetValue(m.Id, out h)) h = new Here(); r.Here = h; string v; newest.TryGetValue(m.Id, out v); if (m.Id == "tails") v = Newest == null ? Trouble == "" ? null : "" : Newest.Version; r.Newest = v ?? ""; bool w; bool ticked = h.There;
-        if (m.Id == "tails" && !h.There && Tails.Problem == "") ticked = true; r.Want = want.TryGetValue(m.Id, out w) ? w : ticked; r.Can = !Busy && Tails.Problem == "" && h.Locked == ""; r.Take = h.There && !h.Ours && h.Locked == "";
+        if (m.Id == "tails" && !h.There && Tails.Problem == "" && here.ContainsKey(m.Id)) ticked = true; r.Want = want.TryGetValue(m.Id, out w) ? w : ticked; r.Can = !Busy && Tails.Problem == "" && h.Locked == ""; r.Take = h.There && !h.Ours && h.Locked == "";
         string s = Regex.Replace(h.Shown, "^v(?=\\d)", ""), n = r.Newest.Length == 40 ? "" : Regex.Replace(r.Newest, "^v(?=\\d)", "");
         if (h.Locked != "") r.Status = "Yours: " + h.Locked; else if (h.Copy) r.Status = "Yours: a working copy" + (s == "" ? "" : " \u00B7 " + s); else if (!h.There) r.Status = "Not installed"; else if (m.Id == "worgen") r.Status = "Installed";
         else if (m.Id == "tails") { bool old = Newest != null && (Tails.Version == "?" || Setup.Compare(Tails.Version, Newest.Version) < 0); r.Update = old || Newest != null && !Tails.Listed; r.Status = !Tails.Listed ? "Switched off in dlls.txt" : old ? "Update to " + Newest.Version : (Tails.Version == "?" ? "Old version" : (Newest != null && !Tails.Beta && Tails.Version == Newest.Version ? "Up to date \u00B7 " : "") + Tails.Version); }
@@ -220,9 +220,21 @@ class App {
     }
     public Need NeedOf(string name) { lock (this) { Need n; return needs.TryGetValue(name, out n) ? n : null; } }
     List<Row> Changes() { return Mods.Select(One).Where(r => r.Can && r.Want != r.Here.There).ToList(); } List<Row> Updates() { return Mods.Select(One).Where(r => r.Can && r.Update && r.Want && !r.Take).ToList(); }
-    public string Now() { lock (this) { if (Tails.Problem != "") return Tails.Problem; var c = Changes(); int u = Updates().Count; if (Newest == null && Trouble != "") return Trouble.Split('\n')[0]; if (c.Count == 1 && c[0].Mod.Id == "tails" && c[0].Want && Newest != null) return "OwO Tails isn't installed yet. The newest " + (Newest.Version.Contains("beta") ? "beta " : "") + "is " + Newest.Version + "."; return c.Count > 0 ? c.Count + (c.Count == 1 ? " change" : " changes") + " to apply: " + string.Join(", ", c.Select(r => (r.Want ? "+ " : "\u2212 ") + r.Mod.Name)) : Newest == null || !list ? "Looking for the newest versions..." : u > 0 ? (u == 1 ? "There is an update: " : "There are " + u + " updates: ") + string.Join(", ", Updates().Select(r => r.Mod.Name)) : "What you ticked is what is installed, and it's up to date." + (Setup.Betas && Newest != null && !Newest.Version.Contains("beta") ? " There is no newer beta right now." : ""); } }
-    public string Button() { lock (this) { var c = Changes(); if (Newest == null && Trouble != "") return "Try again"; if (c.Count > 0) return c.All(r => r.Want) ? "Install" : c.All(r => !r.Want) ? "Remove" : "Apply changes"; return Updates().Count > 0 ? "Update all" : "Up to date"; } }
-    public bool Ready() { lock (this) return !Busy && Tails.Problem == "" && (Newest != null || Trouble != "") && Button() != "Up to date"; }
+    public string Now() { lock (this) { if (Tails.Problem != "") return Tails.Problem; var c = Changes(); int u = Updates().Count; if (Newest == null && Trouble != "") return Trouble.Split('\n')[0]; if (Self) return "OwO Craft " + Newest.NewSetup + " is out. You have " + Setup.Mine + "." + (u == 0 ? "" : u == 1 ? " One of your mods has an update too." : " " + u + " of your mods have updates too."); if (c.Count == 1 && c[0].Mod.Id == "tails" && c[0].Want && Newest != null) return "OwO Tails isn't installed yet. The newest " + (Newest.Version.Contains("beta") ? "beta " : "") + "is " + Newest.Version + "."; return c.Count > 0 ? c.Count + (c.Count == 1 ? " change" : " changes") + " to apply: " + string.Join(", ", c.Select(r => (r.Want ? "+ " : "\u2212 ") + r.Mod.Name)) : Newest == null || !list ? "Looking for the newest versions..." : u > 0 ? (u == 1 ? "There is an update: " : "There are " + u + " updates: ") + string.Join(", ", Updates().Select(r => r.Mod.Name)) : "What you ticked is what is installed, and it's up to date." + (Setup.Betas && Newest != null && !Newest.Version.Contains("beta") ? " There is no newer beta right now." : ""); } }
+    // A newer version of this program is on the big button too: before the updates of the mods, or after them once somebody said "Later". What is ticked always goes first
+    public bool Later; bool Self { get { return Newest != null && Newest.NewSetup != "" && Changes().Count == 0 && (!Later || Updates().Count == 0); } }
+    public const string RenewText = "OwO Craft updates itself and starts again. Your mods and settings stay as they are.";
+    // What the big button is going to do, a line for each: for its tip, and to ask before updating
+    static string Bare(string v) { return v.Length == 40 ? "" : Regex.Replace(v, "^v(?=\\d)", ""); }
+    static string Line(Row r) {
+        string a = r.Here.Token == "?" && r.Mod.Id != "tails" || r.Here.Shown == "?" ? "" : Bare(r.Here.Shown), b = Bare(r.Newest); if (!r.Want) return "\u2212 " + r.Mod.Name; if (!r.Here.There) return "+ " + r.Mod.Name + (b == "" ? "" : " " + b);
+        if (r.Mod.Id == "tails" && a == b) return r.Mod.Name + ": switched on again in dlls.txt"; if (r.Here.Token == "?" && r.Mod.Id != "tails") return r.Mod.Name + ": something is missing, put back"; return r.Mod.Name + ": " + (b == "" ? "the newest changes" : a == "" || a == b ? b : a + " \u2192 " + b);
+    }
+    public bool Asks { get { lock (this) return Newest != null && !Self && Changes().Count == 0 && Updates().Count > 0; } }
+    public string Plan { get { lock (this) { if (Newest == null) return ""; if (Self) return "OwO Craft: " + Setup.Mine + " \u2192 " + Newest.NewSetup; var l = Changes(); if (l.Count == 0) l = Updates(); return string.Join("\n", l.Take(14).Select(Line)) + (l.Count > 14 ? "\nand " + (l.Count - 14) + " more" : ""); } } }
+    public const string UpdateText = "The versions you have now are kept in OwOCraft.backup.";
+    public string Button() { lock (this) { var c = Changes(); if (Newest == null && Trouble != "") return "Try again"; if (Self) return "Update OwO Craft"; if (c.Count > 0) return c.All(r => r.Want) ? "Install" : c.All(r => !r.Want) ? "Remove" : "Apply changes"; return Updates().Count > 0 ? "Update all" : "Up to date"; } }
+    public bool Ready() { lock (this) return !Busy && (Tails.Problem == "" || Self) && (Newest != null || Trouble != "") && Button() != "Up to date"; }
     public List<Row> Leaving() { lock (this) return Changes().Where(r => !r.Want).ToList(); }
 
     // ---- what clicking does. A mod that somebody else installed is only ticked again after asking: Take()
@@ -232,7 +244,7 @@ class App {
         Start(() => { bool ok = false; string s; try { s = what((n, x) => { lock (this) { Bar = Math.Max(0, Math.Min(100, n)); if (x != "") Say = x; } Tell(); }); ok = true; } catch (Exception e) { s = Setup.Say(e); } lock (this) { Busy = false; Bar = ok ? 100 : 0; Say = s; if (ok && end) Over = true; } Look(); }, false);
     }
     public void Go(bool forgetTails) {      // the big button
-        List<Row> jobs; lock (this) { if (Newest == null) { if (Trouble != "") Check(); return; } if (!Ready()) return; jobs = Changes(); if (jobs.Count == 0) jobs = Updates(); } Do(jobs, forgetTails);
+        List<Row> jobs; lock (this) { if (Newest == null) { if (Trouble != "") Check(); return; } if (!Ready()) return; jobs = Self ? null : Changes(); if (jobs != null && jobs.Count == 0) jobs = Updates(); } if (jobs == null) Renew(); else Do(jobs, forgetTails);
     }
     public void Back(string id) { Row r; Dictionary<string, Need> n; string g = Game; lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null) return; r = One(m); n = needs; if (!r.Can || r.Here.Back == "") return; } Work(step => Catalog.Back(g, r.Mod, n) + (r.Mod.Client ? "" : " If the game is open, type /reload."), false); }
     public string Where(string id) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); return m == null ? "" : Catalog.Where(Game, m); } }

@@ -96,7 +96,13 @@ static class Skin {
         if (hero == null) hero = Picture("hero.jpg"); var b = new Bitmap(hero.Width, hero.Height); using (var g = Graphics.FromImage(b)) using (var f = Serif(46, FontStyle.Bold)) { g.DrawImage(hero, 0, 0, hero.Width, hero.Height); g.ScaleTransform(hero.Width / 670f, hero.Width / 670f); Metal(g, version == "" ? "TAILS" : "TAILS " + version, f, new RectangleF(36, 78, 330, 52), StringAlignment.Near, true, 1); } return b;
     }
     public static void Bar(Graphics g, int x, int height, int top, int thumb) { using (var b = new SolidBrush(Two(0x221E1C, 0xEFECF3))) g.FillRectangle(b, x, 0, 5, height); using (var b = new SolidBrush(Two(0x966C2E, 0x9A7DB4))) g.FillRectangle(b, x, top, 5, thumb); }
-    public static void Behind(Graphics g, Control c) { g.DrawImage(Back, c.ClientRectangle, c.Left, c.Top, c.Width, c.Height, GraphicsUnit.Pixel); g.ScaleTransform(K, K); }      // from here on in small sizes
+    public static Bitmap Card(Size z) {      // what is behind the controls of a small window of our own
+        var b = new Bitmap(z.Width, z.Height); using (var g = Graphics.FromImage(b)) {
+            var r = new Rectangle(0, 0, z.Width - 1, z.Height - 1); if (!Craft) { g.Clear(Color.White); using (var f = new SolidBrush(Head)) g.FillRectangle(f, 0, 0, z.Width, S(44)); using (var p = new Pen(Head)) g.DrawRectangle(p, r); return b; }
+            Floor(g, new Rectangle(0, 0, z.Width, z.Height)); foreach (var c in new[] { Color.FromArgb(8, 7, 7), Color.FromArgb(111, 101, 88), Color.FromArgb(190, 140, 62), Color.FromArgb(20, 17, 15) }) using (var p = new Pen(c, S(2))) { g.DrawRectangle(p, Rectangle.Inflate(r, -S(1), -S(1))); r.Inflate(-S(2), -S(2)); }
+        } return b;
+    }
+    public static void Behind(Graphics g, Control c) { g.DrawImage(c.Parent != null && c.Parent.BackgroundImage != null ? c.Parent.BackgroundImage : Back, c.ClientRectangle, c.Left, c.Top, c.Width, c.Height, GraphicsUnit.Pixel); g.ScaleTransform(K, K); }      // from here on in small sizes
 }
 
 // A button: Windows' own in the plain look; bronze, a tab, or a small sign in OwO Craft
