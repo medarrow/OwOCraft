@@ -66,6 +66,7 @@ The mods are not part of this program; it only knows where they are. Thanks to e
 | [GuildBankSearch](https://github.com/medarrow/GuildBankSearch) | A search bar for the guild bank, with the number of matches on every tab. |  |
 | [GuildBankshui](https://github.com/medarrow/GuildBankshui) | The whole guild bank in one window, sorted into groups, in the style of Bagshui. |  |
 | [MoveAnything Plus](https://github.com/medarrow/MoveAnythingPlus) | Move, scale and hide the parts of the interface. |  |
+| [ColorPickerPlus](https://github.com/medarrow/ColorPickerPlus) | A color picker for all addons, in place of the game's own: hex, RGB and HSL, a wheel, swatches and favorites. Type /cpp. |  |
 | [VanillaHelpers Helper](https://github.com/medarrow/VanillaHelpersHelper) | A window for VanillaHelpers: race, mount and item morphs, and more. Type /vhh. | VanillaHelpers |
 | [GW2 UI](https://github.com/medarrow/GW2_UI-Vanilla) | The Guild Wars 2 interface, brought to 1.12. Unfinished: expect bugs. 97 MB. | ClassicAPI |
 
