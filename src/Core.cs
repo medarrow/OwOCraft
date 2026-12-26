@@ -218,7 +218,7 @@ static partial class Setup {
             if (had) { File.Delete(old); File.Replace(t, f, old); } else File.Move(t, f);
             try { List(game, Dll); } catch (Exception) { File.Delete(f); if (had) File.Move(old, f); throw; }      // all of it or nothing
         } finally { File.Delete(t); File.Delete(In(game, "dlls.txt.new")); }
-        try { Directory.CreateDirectory(Folder(game)); foreach (string n in new[] { "CREDITS.md", "MinHook-LICENSE.txt" }) if (files.ContainsKey(n)) File.WriteAllBytes(Path.Combine(Folder(game), n), files[n]); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try { Directory.CreateDirectory(Folder(game)); foreach (string n in new[] { "CREDITS.md", "MinHook-LICENSE.txt" }) { string k = files.Keys.Where(x => ("/" + x).EndsWith("/" + n, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Length).FirstOrDefault(); if (k != null) File.WriteAllBytes(Path.Combine(Folder(game), n), files[k]); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
         step(100, ""); return "OwO Tails " + version + " is installed.";
     }
     public static string Worgen(string game, string from, Action<int, string> step) { Good(game); Closed(game); return "The Cataclysm worgen is in: " + Installer.Run(from, game, step); }
