@@ -1,3 +1,4 @@
+0.7.0|0.7.0.jpg|OwO Tails 0.7.0, Running Wild: worgen run on all fours instead of sitting on a mount, tails show outside your guild, and ears show on portraits and in their own colours.
 0.6.3|0.6.3.jpg|OwO Tails 0.6.3, Zero Gravity: tails that are heavy, weightless or rising, and float in the water. Druids and shamans can keep their own tail in any form.
 0.6.0|0.6.0.jpg|OwO Tails 0.6.0, Worgen: turn into one with /worgen or in combat, wearing your own gear.
 0.5.0|0.5.0.jpg|OwO Tails 0.5.0, Collars and Bells: collars with a bell or your own text, and voices that can be heard nearby.
