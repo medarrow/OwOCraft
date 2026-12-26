@@ -115,9 +115,9 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.4";      // or "1.4.1", see newest.txt in Newest()
+    public const string Mine = "1.4.1";      // or "1.4.1", see newest.txt in Newest()
 #endif
-    public const string Four = Mine + ".0.0";      // Windows wants four numbers: with a Mine of three only ".0"
+    public const string Four = Mine + ".0";      // Windows wants four numbers: with a Mine of three only ".0"
     public static string Feedback { get {      // a new post on GitHub, begun already; nothing is sent until they press the button there
 #if UNIX
         string on = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX) ? "Mac" : "Linux";
@@ -312,9 +312,11 @@ static partial class Setup {
     static string OwnFile { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-logo.png"); } }
     static string LogoNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-nologo.txt"); } }
     public static bool Logo { get { return !File.Exists(LogoNote); } set { try { if (!value) { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(LogoNote, "on"); } else File.Delete(LogoNote); } catch (Exception) { } } }
+    static string StepsNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-steps.txt"); } }
+    public static bool Steps { get { return File.Exists(StepsNote) || File.Exists(Notes); } set { try { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(StepsNote, "on"); } catch (Exception) { } } }      // the install steps were shown, or somebody has installed something already
     static string BetaNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-betas.txt"); } }
     public static bool Betas { get { return File.Exists(BetaNote); } set { try { if (value) { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(BetaNote, "on"); } else File.Delete(BetaNote); } catch (Exception) { } } }
-    public static void Remember(string game) { try { if (game == null) { File.Delete(Notes); File.Delete(BetaNote); File.Delete(StillNote); File.Delete(LookNote); File.Delete(LogoNote); File.Delete(ColorNote); OwnLogo = null; } else { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(Notes, game); } } catch (Exception) { } }
+    public static void Remember(string game) { try { if (game == null) { File.Delete(Notes); File.Delete(BetaNote); File.Delete(StillNote); File.Delete(LookNote); File.Delete(LogoNote); File.Delete(ColorNote); File.Delete(StepsNote); OwnLogo = null; } else { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(Notes, game); } } catch (Exception) { } }
 
 #else
     // ---- the game folder: where this program is, the last one used, the one in the RavenCraft launcher, or a usual place
@@ -330,6 +332,7 @@ static partial class Setup {
     public static bool Betas { get { return Is("Betas"); } set { Is("Betas", value); } }      // offer betas too
     public static bool Logo { get { return !Is("NoLogo"); } set { Is("NoLogo", !value); } }
     public static bool Still { get { return Is("Still"); } set { Is("Still", value); } }      // no moving pictures
+    public static bool Steps { get { if (Is("Steps")) return true; try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k != null && k.GetValue("Game") != null; } catch (Exception) { return false; } } set { Is("Steps", value); } }      // the install steps were shown, or somebody has installed something already
     public static string Size_ {      // of the window, when it was last changed
         get { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k == null ? "" : k.GetValue("Size") as string ?? ""; } catch (Exception) { return ""; } }
         set { try { using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Size", value); } catch (Exception) { } }

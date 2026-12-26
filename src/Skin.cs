@@ -269,6 +269,7 @@ class Shelf : Control {
     protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); } protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
     void Tell(string id, string what) { var d = Did; if (d != null) d(id, what); }
     Rectangle ZipAt(int y, int h) { int w = Skin.Measure(ZipText, small).Width; return new Rectangle(Wide - w - 4, y + h - 24, w + 4, 18); }
+    public Rectangle TickAt(string id) { int y = -at; foreach (var r in rows) { if (r.Mod.Id == id) return y < -4 || y + 28 > Height ? Rectangle.Empty : new Rectangle(4, y + 4, 28 + Skin.Measure(r.Mod.Name, Skin.Craft ? name : plain).Width, 24); y += High(r); } return Rectangle.Empty; }      // its box and name, if they can be seen
     static List<string> Icons(Row r) { var l = new List<string> { "open" }; if (r.Here.There) l.Add("folder"); if (r.Here.There && r.Can) l.Add("again"); if (r.Here.Back != "" && r.Can) l.Add("back"); return l; }      // from the right
     string Hit(Point p) {      // "id action"
         int y = -at; foreach (var r in rows) {

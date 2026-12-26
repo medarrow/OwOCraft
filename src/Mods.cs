@@ -243,7 +243,7 @@ class App {
     public void Tick(string id, bool on) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null || Busy) return; var r = One(m); if (!r.Can || r.Take) return; if (on == r.Here.There && !(id == "tails" && !on)) want.Remove(id); else want[id] = on; if (id == "tails" && on) want.Remove("worgen"); if (id == "worgen" && on) want["tails"] = true; if (want.ContainsKey("tails") && want["tails"] && here.ContainsKey("tails") && here["tails"].There) want.Remove("tails"); if (id == "tails" && !on) want["worgen"] = false; } Tell(); }
     public void Work(Func<Action<int, string>, string> what, bool end) {
         lock (this) { if (Busy) return; Busy = true; Say = ""; Bar = 0; } Tell();
-        Start(() => { bool ok = false; string s; try { s = what((n, x) => { lock (this) { Bar = Math.Max(0, Math.Min(100, n)); if (x != "") Say = x; } Tell(); }); ok = true; } catch (Exception e) { s = Setup.Say(e); } lock (this) { Busy = false; Bar = ok ? 100 : 0; Say = s; if (ok && end) Over = true; } Look(); }, false);
+        Start(() => { bool ok = false; string s; try { s = what((n, x) => { lock (this) { Bar = Math.Max(0, Math.Min(100, n)); if (x != "") Say = x; } Tell(); }); ok = true; } catch (Exception e) { s = Setup.Say(e); } Look(); lock (this) { Busy = false; Bar = ok ? 100 : 0; Say = s; if (ok && end) Over = true; } Tell(); }, false);      // looks first: or the button says Install for a moment more
     }
     public void Go(bool forgetTails) {      // the big button
         List<Row> jobs; lock (this) { if (Newest == null) { if (Trouble != "") Check(); return; } if (!Ready()) return; jobs = Self ? null : Changes(); if (jobs != null && jobs.Count == 0) jobs = Updates(); } if (jobs == null) Renew(); else Do(jobs, forgetTails);
