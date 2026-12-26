@@ -22,7 +22,7 @@ using System.Threading;
 [assembly: AssemblyVersion(Setup.Mine + ".0.0")]
 
 static class Program {
-    static readonly object Key = new object(); static readonly App app = new App(); static string secret = ""; static int change, pages; static DateTime alone = DateTime.Now;
+    static readonly object Key = new object(); static Theme theme = Theme.Of(Setup.Look_); static bool basic = Setup.Look_ == "simple"; static string Look { get { return basic ? "simple" : theme.Id; } } static int made; static string Worn { get { return Look == "custom" ? "custom" + made : Look; } } static readonly App app = new App(); static string secret = ""; static int change, pages; static DateTime alone = DateTime.Now;
     static void Changed() { lock (Key) { ++change; Monitor.PulseAll(Key); } }
 
     // ---- what the page shows. The words are the same as in the Windows program
@@ -30,8 +30,8 @@ static class Program {
         var rows = app.Rows(); string now = app.Now(), go = app.Button(), a = app.Paper(0), b_ = app.Paper(1); var gone = app.Leaving();
         lock (app) using (var m = new MemoryStream()) {
             using (var j = new Utf8JsonWriter(m)) {
-                j.WriteStartObject(); foreach (var x in new Dictionary<string, string> { { "game", app.Game }, { "now", now }, { "say", app.Say }, { "go", go }, { "news", a }, { "installed", b_ }, { "mine", Setup.Mine }, { "newest", app.Newest == null ? "" : app.Newest.Version }, { "renew", app.Newest == null ? "" : app.Newest.NewSetup }, { "problem", app.Tails.Problem }, { "force", app.CanForce ? app.ForceText : "" }, { "copies", app.CopiesText }, { "renewText", App.RenewText }, { "plan", app.Plan }, { "planText", App.UpdateText }, { "zip", app.ZipFrom == "web" ? "" : Path.GetFileName(app.ZipFrom) } }) j.WriteString(x.Key, x.Value);
-                foreach (var x in new Dictionary<string, bool> { { "busy", app.Busy }, { "later", app.Later }, { "asks", app.Asks }, { "can", app.Ready() || app.Trouble != "" && app.Newest == null && !app.Busy }, { "betas", Setup.Betas }, { "still", Setup.Still }, { "loader", app.Tails.Problem == "" && !app.Tails.Loader }, { "voices", app.Tails.Worgen } }) j.WriteBoolean(x.Key, x.Value); j.WriteNumber("bar", app.Bar);
+                j.WriteStartObject(); foreach (var x in new Dictionary<string, string> { { "theme", Worn }, { "game", app.Game }, { "now", now }, { "say", app.Say }, { "go", go }, { "news", a }, { "installed", b_ }, { "mine", Setup.Mine }, { "newest", app.Newest == null ? "" : app.Newest.Version }, { "renew", app.Newest == null ? "" : app.Newest.NewSetup }, { "problem", app.Tails.Problem }, { "force", app.CanForce ? app.ForceText : "" }, { "copies", app.CopiesText }, { "renewText", App.RenewText }, { "plan", app.Plan }, { "planText", app.AskText }, { "zip", app.ZipFrom == "web" ? "" : Path.GetFileName(app.ZipFrom) } }) j.WriteString(x.Key, x.Value);
+                foreach (var x in new Dictionary<string, bool> { { "busy", app.Busy }, { "later", app.Later }, { "asks", app.Asks }, { "can", app.Ready() || app.Trouble != "" && app.Newest == null && !app.Busy }, { "betas", Setup.Betas }, { "still", Setup.Still }, { "logo", Setup.Logo }, { "loader", app.Tails.Problem == "" && !app.Tails.Loader }, { "voices", app.Tails.Worgen } }) j.WriteBoolean(x.Key, x.Value); j.WriteNumber("bar", app.Bar);
                 j.WriteStartArray("banners"); foreach (var b in app.Banners) { j.WriteStartArray(); j.WriteStringValue(b.Id); j.WriteStringValue(b.Text); j.WriteEndArray(); } j.WriteEndArray(); j.WriteStartArray("leaving"); foreach (var r in gone) j.WriteStringValue(r.Mod.Id); j.WriteEndArray(); j.WriteStartArray("mods");
                 foreach (var r in rows) {
                     j.WriteStartObject(); foreach (var x in new Dictionary<string, string> { { "id", r.Mod.Id }, { "name", r.Mod.Name }, { "by", r.Mod.By }, { "text", r.Mod.Text }, { "category", r.Mod.Category }, { "meta", r.Meta }, { "lack", r.Lack }, { "ask", r.Take ? App.TakeText(r) : "" }, { "back", r.Here.Back }, { "url", "https://github.com/" + r.Mod.Repo } }) j.WriteString(x.Key, x.Value);
@@ -44,7 +44,7 @@ static class Program {
     }
     static void Do(Dictionary<string, string> q) {      // what its buttons do
         string a = q.ContainsKey("do") ? q["do"] : "", v = q.ContainsKey("value") ? q["value"] : ""; if (app.Busy) return;
-        if (a == "game") { v = v.Trim(); app.Choose(v.Length > 1 ? v.TrimEnd('/') : v); } else if (a == "look") app.Look(); else if (a == "still") { Setup.Still = v == "1"; Changed(); } else if (a == "betas") { Setup.Betas = v == "1"; app.Check(); app.Pictures(); }
+        if (a == "game") { v = v.Trim(); app.Choose(v.Length > 1 ? v.TrimEnd('/') : v); } else if (a == "look") app.Look(); else if (a == "theme") { theme = Theme.Of(v); basic = v == "simple"; Setup.Look_ = Look; Changed(); } else if (a == "custom") { if (Theme.Custom.Set(v)) { theme = Theme.Custom; basic = false; ++made; Setup.Colors = theme.Colors; Setup.Look_ = Look; Changed(); } } else if (a == "logo") { Setup.Logo = v == "1"; Changed(); } else if (a == "still") { Setup.Still = v == "1"; Changed(); } else if (a == "betas") { Setup.Betas = v == "1"; app.Check(); app.Pictures(); }
         else if (a == "tick" && v.Length > 1) app.Tick(v.Substring(1), v[0] == '+'); else if (a == "again") app.Again(v); else if (a == "back") app.Back(v); else if (a == "check") { app.Check(); app.Pictures(); } else if (a == "folder") { string f = app.Where(v); if (Directory.Exists(f)) Open(f); } else if (a == "none") app.None(); else if (a == "force") app.Force(v == "copies"); else if (a == "zip") { app.ZipFrom = v == "" ? "web" : v; if (v != "") app.Tick("worgen", true); Changed(); } else if (a == "renew") app.Renew(); else if (a == "later") { app.Later = true; Changed(); } else if (a == "go") app.Go(v == "all");
     }
     // The folders in a folder, for Browse, and its zips if asked. The game is what it looks for
@@ -56,6 +56,16 @@ static class Program {
 
     // ---- the little web server
     static byte[] File_(string name) { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) using (var m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); } }
+    static byte[] Page() {      // in the colours of the look that is chosen, with the list of all of them
+        Func<string, string, int[], string> one = (id, name, dots) => "<button role=\"menuitemradio\" data-theme=\"" + id + "\" aria-checked=\"" + (id == Look ? "true" : "false") + "\">" + string.Concat(dots.Select(d => "<i style=\"background:rgb(" + (d >> 16) + " " + (d >> 8 & 255) + " " + (d & 255) + ")\"></i>")) + name + "</button>";
+        string p = theme.Page(Encoding.UTF8.GetString(File_("page.html"))), list = string.Concat(Theme.All.Where(t => t.Id != "custom").Select(t => one(t.Id, t.Name, t.Dots))) + one("simple", "Basic", new[] { 0xFFFFFF, 0xDCDCE0, 0x4A345C }) + one("custom", Theme.Custom.Name, Theme.Custom.Dots);
+        bool has = Setup.OwnLogo != null; string[] c = Theme.Custom.Colors.ToLowerInvariant().Split(' '); for (int i = 0; i < 3; ++i) p = p.Replace("value=\"c" + i + "\"", "value=\"#" + c[i] + "\""); if (has) p = p.Replace("<label id=\"outRow\" hidden>", "<label id=\"outRow\">").Replace("Leave this empty for no logo.", "Leave this empty to keep the logo you have.");
+        return Encoding.UTF8.GetBytes(p.Replace("<!--themes-->", list).Replace("<!--ask-->", basic ? "Change look" : theme.Ask).Replace("data-now=\"\"", "data-now=\"" + Worn + "\"").Replace("<body>", basic ? "<body class=\"basic\">" : theme.NoLogo || Look == "custom" && !has ? "<body class=\"bare\">" : "<body>"));
+    }
+    static byte[] Art(string name) {      // the theme's own, or the usual one in its colours
+        if (name == "logo.png" && Look == "custom") { byte[] mine = Setup.OwnLogo; if (mine != null) return mine; }
+        string own = name.Replace(".png", "-" + theme.Id + ".png"); byte[] b = File_(Assembly.GetExecutingAssembly().GetManifestResourceInfo(own) != null ? own : name); return name == "logo.png" ? b : theme.Png(b);
+    }
     static void Send(Stream s, string status, string type, byte[] b) {
         byte[] h = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + b.Length + "\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self' 'unsafe-inline'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n");
         s.Write(h, 0, h.Length); s.Write(b, 0, b.Length); s.Flush();
@@ -68,11 +78,14 @@ static class Program {
             byte[] none = new byte[0]; string own = "127.0.0.1:" + port, origin = field("Origin"), start = "/" + secret + "/";
             if (field("Host") != own || origin != "" && origin != "http://" + own || !r[1].StartsWith(start, StringComparison.Ordinal)) { Send(s, "403 Forbidden", "text/plain", none); return; }      // another site, or somebody guessing
             string path = r[1].Substring(start.Length), query = ""; int i = path.IndexOf('?'); if (i >= 0) { query = path.Substring(i + 1); path = path.Substring(0, i); }
-            if (r[0] == "POST" && path == "do") {
-                int n; if (!int.TryParse(field("Content-Length"), out n) || n < 0 || n > 20000) { Send(s, "400 Bad Request", "text/plain", none); return; } var body = new byte[n]; int at = 0; for (int k; at < n && (k = s.Read(body, at, n - at)) > 0; ) at += k; Do(Fields(Encoding.UTF8.GetString(body, 0, at))); Send(s, "200 OK", "application/json", View());
+            if (r[0] == "POST" && (path == "do" || path == "getlogo" || path == "mylogo")) {
+                int n; if (!int.TryParse(field("Content-Length"), out n) || n < 0 || n > (path == "mylogo" ? 2000000 : 20000)) { Send(s, "400 Bad Request", "text/plain", none); return; } var body = new byte[n]; int at = 0; for (int k; at < n && (k = s.Read(body, at, n - at)) > 0; ) at += k; if (at < n) return;
+                if (path == "getlogo") { byte[] f; try { string from = Encoding.UTF8.GetString(body); if (!Regex.IsMatch(from.Trim(), "^https?://", RegexOptions.IgnoreCase)) throw new Problem("An address starts with https://"); f = Setup.GetPicture(from); } catch (Exception e) { Send(s, "400 Bad Request", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(Setup.Say(e).Split('\n')[0])); return; } Send(s, "200 OK", "application/octet-stream", f); return; }      // the page itself can't read pictures of other sites
+                if (path == "mylogo") { bool png = n > 8 && body[0] == 0x89 && body[1] == 'P' && body[2] == 'N' && body[3] == 'G'; if (n > 0 && !png) { Send(s, "400 Bad Request", "text/plain", none); return; } try { Setup.OwnLogo = n == 0 ? null : body; } catch (Exception e) { Send(s, "500 Internal Server Error", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(Setup.Say(e).Split('\n')[0])); return; } if (n > 0) Setup.Logo = true; Send(s, "200 OK", "text/plain", none); return; }      // already the right size, see page.html
+                Do(Fields(Encoding.UTF8.GetString(body, 0, at))); Send(s, "200 OK", "application/json", View());
             }
             else if (r[0] != "GET") Send(s, "405 Method Not Allowed", "text/plain", none);
-            else if (path == "") Send(s, "200 OK", "text/html; charset=utf-8", File_("page.html")); else if (Regex.IsMatch(path, "^(dark|ring|foot|bar|cracks|tab|logo)\\.png$")) Send(s, "200 OK", "image/png", File_(path)); else if (path == "hero.jpg") Send(s, "200 OK", "image/jpeg", File_(path));
+            else if (path == "") Send(s, "200 OK", "text/html; charset=utf-8", Page()); else if (Regex.IsMatch(path, "^(dark|ring|foot|bar|cracks|tab|logo)\\.png$")) Send(s, "200 OK", "image/png", Art(path)); else if (path == "hero.jpg") Send(s, "200 OK", "image/jpeg", File_(path));
             else if (path.StartsWith("banner")) { var p = app.Banners.FirstOrDefault(x => x.Id == path.Substring(6)); byte[] f = p == null ? null : p.File; if (f == null) Send(s, "404 Not Found", "text/plain", none); else Send(s, "200 OK", f[0] == 0xFF ? "image/jpeg" : "image/png", f); }
             else if (path == "list") { var q = Fields(query); Send(s, "200 OK", "application/json", List(q.ContainsKey("dir") ? q["dir"] : "", q.ContainsKey("zip"))); }
             else if (path == "events") {      // stays open: every change goes to the page, and when it closes this program knows the page is gone

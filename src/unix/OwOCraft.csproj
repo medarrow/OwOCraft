@@ -17,7 +17,7 @@
     <NoWarn>SYSLIB0014;CA1416;CS0162;IL2026;IL3050;IL3000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;../Mods.cs;../Core.cs;../Worgen.cs" />
+    <Compile Include="Program.cs;../Mods.cs;../Core.cs;../Themes.cs;../Worgen.cs" />
     <EmbeddedResource Include="page.html" LogicalName="page.html" />
     <EmbeddedResource Include="../../docs/mods.json" LogicalName="mods.json" />
     <EmbeddedResource Include="../client.txt" LogicalName="client.txt" />

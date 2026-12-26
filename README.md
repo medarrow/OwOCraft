@@ -28,6 +28,7 @@ It usually finds the game by itself. If it doesn't, choose the folder with `WoW.
 - Mods that you or the RavenCraft Launcher installed are left alone, unless you ask OwO Craft to look after them. The round arrow beside a mod does that, or installs it once more; **Settings > Force update all** does it for all you have.
 - A folder with `.git` in it is only replaced if you say so, and then the whole folder is kept in `OwOCraft.backup` for good. A link is never touched.
 - The version from before an update is kept in `OwOCraft.backup` in your game folder; the round arrow to the left goes back to it.
+- **Change look** at the top right has other colors for it, a basic look, and Custom, for colors and a logo of your own.
 - What it installed is written down in `OwOCraft.txt` in your game folder. **Settings > Remove all** takes it all out again. Your settings in the game stay.
 - Client mods (DLLs) are only installed if they are exactly the file whose fingerprint is in [the list](docs/mods.json).
 - Some mods need ClassicAPI, SuperWoW or VanillaHelpers. The RavenCraft Launcher has those under Client.

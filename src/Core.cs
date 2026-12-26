@@ -104,7 +104,7 @@ static class Web {
 // ---- what is in the game folder
 class State {
     public string Problem = "", Version = "";      // "" not installed, "?" too old or unknown
-    public bool Listed, Loader, Worgen;            // in dlls.txt; something there that reads dlls.txt; the Cataclysm worgen
+    public bool Listed, Loader, Worgen, OldWorgen; // in dlls.txt; something there that reads dlls.txt; the Cataclysm worgen; one from before Running Wild, with an OwO Tails that knows it
     public bool Beta { get { return Version.Contains("beta"); } }
 }
 
@@ -113,7 +113,7 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.2";
+    public const string Mine = "1.3";
 #endif
 #if UNIX
     public static readonly string File_ = OperatingSystem.IsMacOS() ? "OwOCraft-mac" : "OwOCraft-linux";
@@ -174,6 +174,14 @@ static partial class Setup {
     }
 
     // ---- looking
+    static bool Lacks(string model, int animation) {      // the animations are in a list of 68 bytes each, the number first. A file that can't be read lacks nothing
+        try {
+            using (var r = new BinaryReader(new FileStream(model, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) {
+                if (r.ReadInt32() != 0x3032444D) return false; r.BaseStream.Position = 28; int n = r.ReadInt32(), at = r.ReadInt32(); if (n < 1 || n > 2000) return false; r.BaseStream.Position = at; byte[] b = r.ReadBytes(n * 68); if (b.Length < n * 68) return false;
+                for (int i = 0; i < n; ++i) if (BitConverter.ToUInt16(b, i * 68) == animation) return false; return true;
+            }
+        } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; }
+    }
     public static State Look(string game) {
         var s = new State(); string exe = In(game, "WoW.exe");
         if (game == "" || !File.Exists(exe)) { s.Problem = game == "" ? "Choose your game folder first: the one with WoW.exe." : "There is no WoW.exe in that folder."; return s; }
@@ -184,7 +192,8 @@ static partial class Setup {
 #endif
         string f = In(game, Dll); if (File.Exists(f)) s.Version = VersionOf(File.ReadAllBytes(f));
         s.Listed = Listed(game, Dll); s.Loader = File.Exists(In(game, "VanillaFixes.exe")) || File.Exists(In(game, "VfPatcher.dll"));
-        s.Worgen = File.Exists(In(Folder(game), "models\\Worgen_M.m2")) && File.Exists(In(Folder(game), "models\\Worgen_F.m2")); return s;
+        s.Worgen = File.Exists(In(Folder(game), "models\\Worgen_M.m2")) && File.Exists(In(Folder(game), "models\\Worgen_F.m2"));
+        s.OldWorgen = s.Worgen && s.Version != "?" && Compare(s.Version, "0.7.0 beta 2") > 0 && new[] { "M", "F" }.Any(x => Lacks(In(Folder(game), "models\\Worgen_" + x + ".m2"), 618)); return s;
     }
 #if UNIX
     static int[] Number(byte[] b) { for (int i = 0; i + 16 < b.Length; i += 4) if (b[i] == 0xBD && b[i + 1] == 0x04 && b[i + 2] == 0xEF && b[i + 3] == 0xFE && b[i + 4] == 0 && b[i + 6] == 1) return new[] { BitConverter.ToUInt16(b, i + 10), (int)BitConverter.ToUInt16(b, i + 8) }; return null; }      // the version Windows shows for a program
@@ -285,9 +294,16 @@ static partial class Setup {
     }
     static string StillNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-still.txt"); } }
     public static bool Still { get { return File.Exists(StillNote); } set { try { if (value) { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(StillNote, "on"); } else File.Delete(StillNote); } catch (Exception) { } } }
+    static string LookNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-look.txt"); } }
+    public static string Look_ { get { try { return File.ReadAllText(LookNote).Trim(); } catch (Exception) { return ""; } } set { try { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(LookNote, value); } catch (Exception) { } } }      // the theme, see Themes.cs
+    static string ColorNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-colors.txt"); } }
+    public static string Colors { get { try { return File.ReadAllText(ColorNote).Trim(); } catch (Exception) { return ""; } } set { try { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(ColorNote, value); } catch (Exception) { } } }      // of the custom look
+    static string OwnFile { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-logo.png"); } }
+    static string LogoNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-nologo.txt"); } }
+    public static bool Logo { get { return !File.Exists(LogoNote); } set { try { if (!value) { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(LogoNote, "on"); } else File.Delete(LogoNote); } catch (Exception) { } } }
     static string BetaNote { get { return Path.Combine(Path.GetDirectoryName(Notes), "setup-betas.txt"); } }
     public static bool Betas { get { return File.Exists(BetaNote); } set { try { if (value) { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(BetaNote, "on"); } else File.Delete(BetaNote); } catch (Exception) { } } }
-    public static void Remember(string game) { try { if (game == null) { File.Delete(Notes); File.Delete(BetaNote); File.Delete(StillNote); } else { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(Notes, game); } } catch (Exception) { } }
+    public static void Remember(string game) { try { if (game == null) { File.Delete(Notes); File.Delete(BetaNote); File.Delete(StillNote); File.Delete(LookNote); File.Delete(LogoNote); File.Delete(ColorNote); OwnLogo = null; } else { Directory.CreateDirectory(Path.GetDirectoryName(Notes)); File.WriteAllText(Notes, game); } } catch (Exception) { } }
 
 #else
     // ---- the game folder: where this program is, the last one used, the one in the RavenCraft launcher, or a usual place
@@ -301,6 +317,7 @@ static partial class Setup {
     static bool Is(string name) { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k != null && k.GetValue(name) as string == "on"; } catch (Exception) { return false; } }
     static void Is(string name, bool on) { try { using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue(name, on ? "on" : "off"); } catch (Exception) { } }
     public static bool Betas { get { return Is("Betas"); } set { Is("Betas", value); } }      // offer betas too
+    public static bool Logo { get { return !Is("NoLogo"); } set { Is("NoLogo", !value); } }
     public static bool Still { get { return Is("Still"); } set { Is("Still", value); } }      // no moving pictures
     public static string Size_ {      // of the window, when it was last changed
         get { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k == null ? "" : k.GetValue("Size") as string ?? ""; } catch (Exception) { return ""; } }
@@ -310,9 +327,23 @@ static partial class Setup {
         get { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k == null ? "" : k.GetValue("Look") as string ?? ""; } catch (Exception) { return ""; } }
         set { try { using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Look", value); } catch (Exception) { } }
     }
-    public static void Remember(string game) { try { if (game == null) Registry.CurrentUser.DeleteSubKeyTree(Key, false); else using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Game", game); } catch (Exception) { } }
+    public static string Colors {      // of the custom look
+        get { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k == null ? "" : k.GetValue("Colors") as string ?? ""; } catch (Exception) { return ""; } }
+        set { try { using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Colors", value); } catch (Exception) { } }
+    }
+    static string OwnFile { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetFileName(Key), "logo.png"); } }
+    public static void Remember(string game) { try { if (game == null) { OwnLogo = null; Registry.CurrentUser.DeleteSubKeyTree(Key, false); } else using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue("Game", game); } catch (Exception) { } }
 
 #endif
+    public static byte[] OwnLogo {      // the logo of the custom look: a copy, already the right size, so it stays when the picture it came from is gone. null: none
+        get { try { return File.Exists(OwnFile) ? File.ReadAllBytes(OwnFile) : null; } catch (Exception) { return null; } }
+        set { if (value != null) { Directory.CreateDirectory(Path.GetDirectoryName(OwnFile)); File.WriteAllBytes(OwnFile, value); return; } try { File.Delete(OwnFile); var d = Path.GetDirectoryName(OwnFile); if (Directory.Exists(d) && Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d); } catch (Exception) { } }
+    }
+    public static byte[] GetPicture(string from) {      // from this computer or from the web
+        from = from.Trim().Trim('"'); const string big = "That picture is too big. It can be up to 20 MB."; const int most = 20 << 20;
+        if (!Regex.IsMatch(from, "^https?://", RegexOptions.IgnoreCase)) { if (!File.Exists(from)) throw new Problem("I can't find that picture. Give its place on this computer, or an address that starts with https://"); if (new FileInfo(from).Length > most) throw new Problem(big); return File.ReadAllBytes(from); }
+        Uri u; if (!Uri.TryCreate(from, UriKind.Absolute, out u)) throw new Problem("That address isn't right."); try { return Web.Get(u.AbsoluteUri, (n, all) => { if (n > most || all > most) throw new Problem(big); }); } catch (Problem e) { if (e.Message == big) throw; throw new Problem("I can't get that picture. Check the address and your connection."); }
+    }
     public static string Say(Exception e) {
         if (e is Problem) return e.Message;
         #if UNIX

@@ -185,7 +185,7 @@ class App {
         var r = new Row { Mod = m }; Here h; if (!here.TryGetValue(m.Id, out h)) h = new Here(); r.Here = h; string v; newest.TryGetValue(m.Id, out v); if (m.Id == "tails") v = Newest == null ? Trouble == "" ? null : "" : Newest.Version; r.Newest = v ?? ""; bool w; bool ticked = h.There;
         if (m.Id == "tails" && !h.There && Tails.Problem == "" && here.ContainsKey(m.Id)) ticked = true; r.Want = want.TryGetValue(m.Id, out w) ? w : ticked; r.Can = !Busy && Tails.Problem == "" && h.Locked == ""; r.Take = h.There && !h.Ours && h.Locked == "";
         string s = Regex.Replace(h.Shown, "^v(?=\\d)", ""), n = r.Newest.Length == 40 ? "" : Regex.Replace(r.Newest, "^v(?=\\d)", "");
-        if (h.Locked != "") r.Status = "Yours: " + h.Locked; else if (h.Copy) r.Status = "Yours: a working copy" + (s == "" ? "" : " \u00B7 " + s); else if (!h.There) r.Status = "Not installed"; else if (m.Id == "worgen") r.Status = "Installed";
+        if (h.Locked != "") r.Status = "Yours: " + h.Locked; else if (h.Copy) r.Status = "Yours: a working copy" + (s == "" ? "" : " \u00B7 " + s); else if (!h.There) r.Status = "Not installed"; else if (m.Id == "worgen") { r.Update = Tails.OldWorgen; r.Status = r.Update ? "Update with Running Wild" : "Installed"; }
         else if (m.Id == "tails") { bool old = Newest != null && (Tails.Version == "?" || Setup.Compare(Tails.Version, Newest.Version) < 0); r.Update = old || Newest != null && !Tails.Listed; r.Status = !Tails.Listed ? "Switched off in dlls.txt" : old ? "Update to " + Newest.Version : (Tails.Version == "?" ? "Old version" : (Newest != null && !Tails.Beta && Tails.Version == Newest.Version ? "Up to date \u00B7 " : "") + Tails.Version); }
         else if (r.Take) r.Status = "Installed elsewhere" + (s == "" ? "" : " \u00B7 " + s); else if (v == null) r.Status = "Checking... \u00B7 " + s; else if (v == "") r.Status = "Can't check \u00B7 " + s;
         else if (h.Token != v) { r.Update = true; r.Status = h.Token == "?" ? "Something is missing" : "Update" + (n == "" ? "" : " to " + n); } else r.Status = "Up to date \u00B7 " + s;
@@ -227,12 +227,14 @@ class App {
     // What the big button is going to do, a line for each: for its tip, and to ask before updating
     static string Bare(string v) { return v.Length == 40 ? "" : Regex.Replace(v, "^v(?=\\d)", ""); }
     static string Line(Row r) {
-        string a = r.Here.Token == "?" && r.Mod.Id != "tails" || r.Here.Shown == "?" ? "" : Bare(r.Here.Shown), b = Bare(r.Newest); if (!r.Want) return "\u2212 " + r.Mod.Name; if (!r.Here.There) return "+ " + r.Mod.Name + (b == "" ? "" : " " + b);
+        string a = r.Here.Token == "?" && r.Mod.Id != "tails" || r.Here.Shown == "?" ? "" : Bare(r.Here.Shown), b = Bare(r.Newest); if (!r.Want) return "\u2212 " + r.Mod.Name; if (r.Mod.Id == "worgen" && r.Here.There) return r.Mod.Name + ": adds Running Wild (56 MB)"; if (!r.Here.There) return "+ " + r.Mod.Name + (b == "" ? "" : " " + b);
         if (r.Mod.Id == "tails" && a == b) return r.Mod.Name + ": switched on again in dlls.txt"; if (r.Here.Token == "?" && r.Mod.Id != "tails") return r.Mod.Name + ": something is missing, put back"; return r.Mod.Name + ": " + (b == "" ? "the newest changes" : a == "" || a == b ? b : a + " \u2192 " + b);
     }
     public bool Asks { get { lock (this) return Newest != null && !Self && Changes().Count == 0 && Updates().Count > 0; } }
     public string Plan { get { lock (this) { if (Newest == null) return ""; if (Self) return "OwO Craft: " + Setup.Mine + " \u2192 " + Newest.NewSetup; var l = Changes(); if (l.Count == 0) l = Updates(); return string.Join("\n", l.Take(14).Select(Line)) + (l.Count > 14 ? "\nand " + (l.Count - 14) + " more" : ""); } } }
-    public const string UpdateText = "The versions you have now are kept in OwOCraft.backup.";
+    public string AskText { get { lock (this) {      // OwO Tails keeps its old DLL beside it, and the worgen can be made again
+        var l = Updates(); int own = l.Count(r => r.Mod.Own); return Plan + (own == l.Count ? "" : "\n\nThe versions you have now are kept in OwOCraft.backup" + (own > 0 ? ", apart from OwO Tails and its worgen." : "."));
+    } } }
     public string Button() { lock (this) { var c = Changes(); if (Newest == null && Trouble != "") return "Try again"; if (Self) return "Update OwO Craft"; if (c.Count > 0) return c.All(r => r.Want) ? "Install" : c.All(r => !r.Want) ? "Remove" : "Apply changes"; return Updates().Count > 0 ? "Update all" : "Up to date"; } }
     public bool Ready() { lock (this) return !Busy && (Tails.Problem == "" || Self) && (Newest != null || Trouble != "") && Button() != "Up to date"; }
     public List<Row> Leaving() { lock (this) return Changes().Where(r => !r.Want).ToList(); }
@@ -249,8 +251,8 @@ class App {
     public void Back(string id) { Row r; Dictionary<string, Need> n; string g = Game; lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null) return; r = One(m); n = needs; if (!r.Can || r.Here.Back == "") return; } Work(step => Catalog.Back(g, r.Mod, n) + (r.Mod.Client ? "" : " If the game is open, type /reload."), false); }
     public string Where(string id) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); return m == null ? "" : Catalog.Where(Game, m); } }
     public void Again(string id) { Row r; lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null || Newest == null && id == "tails") return; r = One(m); if (!r.Can) return; r.Want = true; } Do(new List<Row> { r }, false); }      // the round arrow: install once more, or take it over
-    // Force update: all of the list that is there, once more and whoever installed it. Working copies only if asked, links never; the worgen has no versions
-    List<Row> Forced(bool copies) { return Mods.Select(One).Where(r => r.Can && r.Here.There && r.Mod.Id != "worgen" && (copies || !r.Here.Copy) && (r.Mod.Id != "tails" || Newest != null)).ToList(); }
+    // Force update: all of the list that is there, once more and whoever installed it. Working copies only if asked, links never; the worgen only if there is something new in it
+    List<Row> Forced(bool copies) { return Mods.Select(One).Where(r => r.Can && r.Here.There && (r.Mod.Id != "worgen" || r.Update) && (copies || !r.Here.Copy) && (r.Mod.Id != "tails" || Newest != null)).ToList(); }
     public int Copies { get { lock (this) return Forced(true).Count(r => r.Here.Copy); } } public bool CanForce { get { lock (this) return Forced(true).Count > 0; } }
     public string ForceText { get { lock (this) {
         var l = Forced(false); int c = Copies; string s = l.Count == 0 ? "All the mods of the list that you have are working copies: folders with .git in them." : "This installs the newest version of " + (l.Count == 1 ? "" : l.Count + " mods: ") + string.Join(", ", l.Take(8).Select(r => r.Mod.Name)) + (l.Count > 8 ? " and " + (l.Count - 8) + " more" : "") + ".";
