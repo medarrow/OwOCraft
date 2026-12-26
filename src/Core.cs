@@ -62,9 +62,11 @@ static class Web {
             if (end > 0) foreach (Match e in Regex.Matches(s.Substring(at, end - at), "\\{\"(\\d+\\.\\d+\\.\\d+)\", \\{(.*?\"),?\\s*\\}\\}", RegexOptions.Singleline))
                 r.News.Add(new KeyValuePair<string, string[]>(e.Groups[1].Value, Regex.Matches(e.Groups[2].Value, "\"((?:[^\"\\\\]|\\\\.)*)\"").Cast<Match>().Select(x => Regex.Replace(x.Groups[1].Value, @"\\(.)", "$1")).ToArray()));
         } catch (Problem) { }
-        try {
-            string t = Encoding.ASCII.GetString(Get(Craft + "version.txt", null)); Match v = Regex.Match(t, @"^(\d{1,4}\.\d{1,4}(?:\.\d{1,4})?)\r?\n"), f = Regex.Match(t, @"(?m)^([0-9a-f]{64}) " + Regex.Escape(Setup.File_) + @"\s*$");
-            if (v.Success && f.Success && new Version(v.Groups[1].Value) > new Version(Setup.Mine)) { r.NewSetup = v.Groups[1].Value; r.Print = f.Groups[1].Value; }
+        // version.txt is for every version of this program and only ever has one of two numbers, such as 1.4: 1.3 and older can't read others. newest.txt has the
+        // small ones too, such as 1.4.1. So an old one goes to 1.4 first, and that one finds 1.4.1
+        foreach (string file in new[] { "version.txt", "newest.txt" }) try {
+            string t = Encoding.ASCII.GetString(Get(Craft + file, null)); Match v = Regex.Match(t, @"^(\d{1,4}\.\d{1,4}(?:\.\d{1,4})?)\r?\n"), f = Regex.Match(t, @"(?m)^([0-9a-f]{64}) " + Regex.Escape(Setup.File_) + @"\s*$");
+            if (v.Success && f.Success && new Version(v.Groups[1].Value) > new Version(r.NewSetup != "" ? r.NewSetup : Setup.Mine)) { r.NewSetup = v.Groups[1].Value; r.Print = f.Groups[1].Value; }
         } catch (Problem) { }
         return r;
     }
@@ -113,7 +115,7 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.4";      // or "1.4.1": 1.3 and older only know two numbers and pass over such a one
+    public const string Mine = "1.4";      // or "1.4.1", see newest.txt in Newest()
 #endif
     public const string Four = Mine + ".0.0";      // Windows wants four numbers: with a Mine of three only ".0"
     public static string Feedback { get {      // a new post on GitHub, begun already; nothing is sent until they press the button there
