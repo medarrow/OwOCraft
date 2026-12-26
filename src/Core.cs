@@ -20,7 +20,7 @@ using Microsoft.Win32;
 class Release { public string Version = "", Stable = ""; public List<KeyValuePair<string, string[]>> News = new List<KeyValuePair<string, string[]>>(); public string NewSetup = "", Print = ""; }      // NewSetup: a newer version of this program, and the fingerprint its file must have
 
 // A picture for the home page: the version it is about, what it says, and the file
-class Banner { public string Version, Text; public byte[] File; }
+class Banner { public string Id, Version, Text; public byte[] File; }
 
 static class Web {
 #if TEST
@@ -73,11 +73,12 @@ static class Web {
         byte[] b = Get(Own + "/releases/download/v" + r.NewSetup + "/" + Setup.File_, (got, all) => step(all > 0 ? (int)(got * 90 / all) : 0, "Downloading the new version of this program..."));
         using (var h = SHA256.Create()) if (string.Concat(h.ComputeHash(b).Select(x => x.ToString("x2"))) != r.Print) throw new Problem("The new version of this program isn't the expected file, so nothing was changed. Please try again later."); return b;
     }
-    // The pictures for the home page, newest first. They are on GitHub, not in this program, so new ones need no new program. docs/banners/banners.txt: name|file|description
-    public static List<Banner> Banners() {
-        var all = new List<Banner>(); string l; try { l = Encoding.UTF8.GetString(Get(Craft + "banners/banners.txt", null)); } catch (Problem) { return all; }
+    // The pictures for the home page, newest first. They are on GitHub, not in this program, so new ones need no new program. docs/banners/banners.txt: name|file|description.
+    // banners-beta.txt has those of the betas, such as 0.7.0-beta2: only for who wants betas
+    public static List<Banner> Banners(bool betas) {
+        var all = new List<Banner>(); string l; try { l = Encoding.UTF8.GetString(Get(Craft + (betas ? "banners/banners-beta.txt" : "banners/banners.txt"), null)); } catch (Problem) { return all; }
         foreach (Match m in Regex.Matches(l, @"(?m)^([\w. -]{1,40})\|([\w.-]{1,60}\.(?:jpg|png))\|([^\r\n|]{0,400})\r?$").Cast<Match>().Take(8)) try {
-            byte[] b = Get(Craft + "banners/" + m.Groups[2].Value, null); bool jpg = b.Length > 100 && b[0] == 0xFF && b[1] == 0xD8, png = b.Length > 100 && b[0] == 0x89 && b[1] == 'P'; if ((jpg || png) && b.Length < 3 << 20) all.Add(new Banner { Version = m.Groups[1].Value, Text = m.Groups[3].Value, File = b });
+            byte[] b = Get(Craft + "banners/" + m.Groups[2].Value, null); bool jpg = b.Length > 100 && b[0] == 0xFF && b[1] == 0xD8, png = b.Length > 100 && b[0] == 0x89 && b[1] == 'P'; if ((jpg || png) && b.Length < 3 << 20) all.Add(new Banner { Id = (betas ? "b" : "") + all.Count, Version = m.Groups[1].Value, Text = m.Groups[3].Value, File = b });
         } catch (Problem) { }
         return all;
     }
@@ -112,7 +113,7 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.0";
+    public const string Mine = "1.1";
 #endif
 #if UNIX
     public static readonly string File_ = OperatingSystem.IsMacOS() ? "OwOCraft-mac" : "OwOCraft-linux";

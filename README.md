@@ -25,7 +25,8 @@ It usually finds the game by itself. If it doesn't, choose the folder with `WoW.
 
 ## Good to know
 
-- Mods that you or the RavenCraft Launcher installed are left alone, unless you ask OwO Craft to look after them. A folder with `.git` in it, or a link, is never touched.
+- Mods that you or the RavenCraft Launcher installed are left alone, unless you ask OwO Craft to look after them. The round arrow beside a mod does that, or installs it once more; **Settings > Force update all** does it for all you have.
+- A folder with `.git` in it is only replaced if you say so, and then the whole folder is kept in `OwOCraft.backup` for good. A link is never touched.
 - The version from before an update is kept in `OwOCraft.backup` in your game folder; the round arrow to the left goes back to it.
 - What it installed is written down in `OwOCraft.txt` in your game folder. **Settings > Remove all** takes it all out again. Your settings in the game stay.
 - Client mods (DLLs) are only installed if they are exactly the file whose fingerprint is in [the list](docs/mods.json).
@@ -74,5 +75,5 @@ Want yours in it? [Suggest it](https://github.com/medarrow/OwOCraft/issues/new?t
 `build.cmd` makes `build\OwOCraft.exe` with the C# compiler that is part of Windows. For Mac and Linux, with the .NET 9 SDK:
 `dotnet publish src/unix/OwOCraft.csproj -c Release -r osx-x64 --self-contained` (or `linux-x64`). `src/unix/pack.sh` makes the app and the package out of that.
 
-- `docs/mods.json` is the list of mods, `docs/banners` has the pictures of the home page, newest first in `banners.txt`. The program and the website both read them, so changes there need no new version.
+- `docs/mods.json` is the list of mods, `docs/banners` has the pictures of the home page, newest first in `banners.txt`; those in `banners-beta.txt` are only shown to who ticked the betas. The program and the website both read them, so changes there need no new version.
 - `src/Mods.cs` looks after the mods, `src/Core.cs` after OwO Tails and the program itself, `src/Worgen.cs` makes the Cataclysm worgen for OwO Tails.

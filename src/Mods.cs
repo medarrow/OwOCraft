@@ -1,7 +1,8 @@
 // The mods OwO Craft looks after: the list on GitHub (docs/mods.json), what is in the game folder, and installing, updating and removing them.
 // Mods are never part of this program: they come from their own pages on GitHub with ordinary links, without an account or token.
 //   An addon follows its newest release, or its branch if it has no releases. A DLL is only taken with the version and fingerprint in the list.
-//   What was installed here is written down in OwOCraft.txt in the game folder. A folder that somebody else put there is left alone until you say so, a working copy (.git) or link always.
+//   What was installed here is written down in OwOCraft.txt in the game folder. A folder that somebody else put there is left alone until you say so, a link always.
+//   A working copy (a folder with .git in it) can be taken over too, but is never deleted: it moves to OwOCraft.backup and stays there.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -36,7 +37,7 @@ class Mod {
     public bool Client { get { return Kind == "client"; } } public bool Own { get { return Id == "tails" || Id == "worgen"; } }      // OwO Tails and its worgen have code of their own (Core.cs, Worgen.cs)
     public string Page { get { return Web.Hub + Repo; } }
 }
-class Here { public bool There, Ours; public string Token = "", Shown = "", Locked = "", Back = ""; public List<string> Missing = new List<string>(); }      // what is in the game folder. Locked: why it is left alone. Back: the version from before the last update, if it is still there
+class Here { public bool There, Ours, Copy; public string Token = "", Shown = "", Locked = "", Back = ""; public List<string> Missing = new List<string>(); }      // what is in the game folder. Copy: a working copy, with .git in it. Locked: why it is left alone. Back: the version from before the last update, if it is still there
 
 static class Catalog {
     static string S(Dictionary<string, object> d, string k) { object o; return d.TryGetValue(k, out o) && o is string ? (string)o : ""; }
@@ -77,23 +78,24 @@ static class Catalog {
         try { string t = Setup.In(folder, name + ".toc"); if (!File.Exists(t)) t = Directory.GetFiles(folder, "*.toc").FirstOrDefault(); if (t == null) return ""; Match m = Regex.Match(File.ReadAllText(t), @"(?im)^##\s*Version\s*:\s*([^\r\n]{1,40}?)\s*$"); return m.Success && m.Groups[1].Value.IndexOf('@') < 0 ? m.Groups[1].Value.Replace("|", "") : ""; } catch (Exception) { return ""; }
     }
     static string Print(byte[] b) { using (var h = SHA256.Create()) return string.Concat(h.ComputeHash(b).Select(x => x.ToString("x2"))); }
+    static bool Git(string folder) { return Directory.Exists(Path.Combine(folder, ".git")) || File.Exists(Path.Combine(folder, ".git")); }
     static bool Link(string folder) { return (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0; }
     public static Here Look(string game, Mod m, State tails, Dictionary<string, string[]> record, Dictionary<string, Need> needs) {
         var h = new Here(); foreach (string n in m.Needs) if (!n.Split('|').Any(x => { Need k; return x == "tails" ? tails.Version != "" : !needs.TryGetValue(x, out k) || File.Exists(Setup.In(game, k.File)) && Setup.Listed(game, k.File); })) h.Missing.Add(n.Replace("|", " or ").Replace("tails", "OwO Tails"));
         if (m.Id == "tails") { h.There = tails.Version != ""; h.Ours = true; h.Token = h.Shown = tails.Version; return h; } if (m.Id == "worgen") { h.There = tails.Worgen; h.Ours = true; return h; }
         var folders = m.Folders.Select(f => Addon(game, f)).Where(Directory.Exists).ToList(); var files = m.Files.Where(f => File.Exists(Setup.In(game, f.Name))).ToList(); h.There = folders.Count + files.Count > 0; if (!h.There) return h;
-        string[] r; if (record.TryGetValue(m.Id + "~", out r) && m.Folders.Concat(m.Files.Select(f => f.Name)).All(n => Has(Path.Combine(Kept(game), n)))) h.Back = r[2] == "" ? "the one before" : r[2]; h.Ours = record.TryGetValue(m.Id, out r); if (h.Ours) { h.Token = r[1]; h.Shown = r[2]; } else h.Shown = folders.Count > 0 ? TocVersion(folders[0], m.Folders[0]) : "";
+        string[] r; if (record.TryGetValue(m.Id + "~", out r) && m.Folders.Concat(m.Files.Select(f => f.Name)).All(n => Has(Path.Combine(Kept(game), n)))) h.Back = r[2] == "" ? "the one before" : r[2]; h.Copy = folders.Any(Git); h.Ours = record.TryGetValue(m.Id, out r) && !h.Copy; if (h.Ours) { h.Token = r[1]; h.Shown = r[2]; } else h.Shown = folders.Count > 0 ? TocVersion(folders[0], m.Folders[0]) : "";
         if (h.Ours && (folders.Count < m.Folders.Count || files.Any(f => !Setup.Listed(game, f.Name)) || files.Count < m.Files.Count)) h.Token = "?";      // something of it is gone: put it back
-        if (folders.Any(f => Link(f) || Directory.Exists(Path.Combine(f, ".git")) || File.Exists(Path.Combine(f, ".git")))) h.Locked = "a working copy, left alone";
-        else if (!h.Ours && files.Count == m.Files.Count && m.Files.Count > 0 && files.All(f => Print(File.ReadAllBytes(Setup.In(game, f.Name))) == f.Print)) { h.Shown = m.Tag.TrimStart('v'); if (m.Folders.Count == 0 && files.All(f => Setup.Listed(game, f.Name))) { h.Ours = true; h.Token = m.Tag; } }      // the very same file: no need to ask
+        if (folders.Any(Link)) h.Locked = "a link, left alone";
+        else if (!h.Ours && !h.Copy && files.Count == m.Files.Count && m.Files.Count > 0 && files.All(f => Print(File.ReadAllBytes(Setup.In(game, f.Name))) == f.Print)) { h.Shown = m.Tag.TrimStart('v'); if (m.Folders.Count == 0 && files.All(f => Setup.Listed(game, f.Name))) { h.Ours = true; h.Token = m.Tag; } }      // the very same file: no need to ask
         return h;
     }
 
     // ---- installing. Everything is fetched, checked and unpacked beside the game first; then it changes places with what was there. If anything fails, that comes back
     static bool Junk(string p) { return p.Split('/').Any(x => x.StartsWith(".git") || x == ".vscode" || x == "__MACOSX" || x == ".DS_Store"); }
     static bool Safe(string p) { return p.Split('/').All(x => x != "" && x != "." && x != ".." && x.IndexOfAny(new[] { ':', '\\', '*', '?', '"', '<', '>', '|' }) < 0 && !x.EndsWith(".") && !x.EndsWith(" ") && x.All(c => c >= ' ')); }
-    public static string Install(string game, Mod m, string token, Dictionary<string, Need> needs, Action<int, string> step) {
-        Setup.Good(game); if (m.Client) Setup.Closed(game); var now = Look(game, m, Setup.Look(game), Record(game), needs); if (now.Locked != "") throw new Problem(m.Name + " is " + now.Locked + "."); if (token == "") throw new Problem("Can't find out the newest version of " + m.Name + ".");
+    public static string Install(string game, Mod m, string token, Dictionary<string, Need> needs, Action<int, string> step, bool take = false) {      // take: also in place of a working copy
+        Setup.Good(game); if (m.Client) Setup.Closed(game); var now = Look(game, m, Setup.Look(game), Record(game), needs); if (now.Locked != "") throw new Problem(m.Name + " is " + now.Locked + "."); if (now.Copy && !take) throw new Problem(m.Name + " is a working copy, left alone."); if (token == "") throw new Problem("Can't find out the newest version of " + m.Name + ".");
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase); if (m.Folders.Count > 0 || m.Files.Any(f => f.Asset == "")) files = Web.Unzip(Web.Get(Zip(m, token), (got, all) => step(all > 0 ? (int)(got * 85 / all) : 10, string.Format("Downloading {0}: {1:0.0} MB", m.Name, got / 1e6))));
         step(88, "Unpacking " + m.Name + "..."); string tmp = Path.Combine(game, "OwOCraft.tmp"), kept = Kept(game); Drop(tmp); Directory.CreateDirectory(tmp); var done = new List<Action>();
         try {
@@ -110,7 +112,8 @@ static class Catalog {
             step(94, "Putting " + m.Name + " in place..."); if (m.Client) Setup.Closed(game); Directory.CreateDirectory(kept); Directory.CreateDirectory(Setup.In(game, "Interface\\AddOns")); Directory.CreateDirectory(Path.Combine(tmp, "old"));
             foreach (string name in m.Folders) {
                 string to = Addon(game, name), old = Path.Combine(tmp, "old", name), fresh = Path.Combine(tmp, "new", name);
-                if (Directory.Exists(to)) { Directory.Move(to, old); done.Add(() => Directory.Move(old, to)); } Directory.Move(fresh, to); done.Add(() => Directory.Delete(to, true));
+                if (Directory.Exists(to)) { if (Git(to)) { old = Path.Combine(kept, name); Clear(old); }      // straight to where it stays: the other place is emptied at the end
+                    Directory.Move(to, old); done.Add(() => Directory.Move(old, to)); } Directory.Move(fresh, to); done.Add(() => Directory.Delete(to, true));
             }
             foreach (var f in m.Files) {
                 string to = Setup.In(game, f.Name), old = Path.Combine(tmp, "old", f.Name), fresh = Path.Combine(tmp, f.Name); if (File.Exists(to)) { File.Move(to, old); done.Add(() => File.Move(old, to)); } File.Move(fresh, to); done.Add(() => File.Delete(to));
@@ -118,14 +121,17 @@ static class Catalog {
             }
             string shown = m.Folders.Count > 0 ? TocVersion(Addon(game, m.Folders[0]), m.Folders[0]) : ""; if (shown == "") shown = Regex.Replace(token, "^v(?=\\d)", ""); if (m.Branch != "" && shown == token) shown = token.Substring(0, 7); Write(game, m.Id, token, shown.Replace("|", "")); done.Clear(); if (now.There) Write(game, m.Id + "~", now.Ours ? now.Token : "", now.Shown); else Write(game, m.Id + "~", null, null);
             // what was there before is kept, one copy of each
-            try { foreach (string o in Directory.GetFileSystemEntries(Path.Combine(tmp, "old"))) { string k = Path.Combine(kept, Path.GetFileName(o)); if (Directory.Exists(o)) { Drop(k); Directory.Move(o, k); } else { File.Delete(k); File.Move(o, k); } } if (!Directory.EnumerateFileSystemEntries(kept).Any()) Directory.Delete(kept); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { foreach (string o in Directory.GetFileSystemEntries(Path.Combine(tmp, "old"))) { string k = Path.Combine(kept, Path.GetFileName(o)); if (Directory.Exists(o)) { Clear(k); Directory.Move(o, k); } else { File.Delete(k); File.Move(o, k); } } if (!Directory.EnumerateFileSystemEntries(kept).Any()) Directory.Delete(kept); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             step(100, ""); return m.Name + " " + shown;
         } catch (Exception) { for (int i = done.Count - 1; i >= 0; --i) try { done[i](); } catch (Exception) { } throw; }
         finally { try { Drop(tmp); } catch (Exception) { } }
     }
     static void Drop(string folder) { if (Directory.Exists(folder)) Directory.Delete(folder, !Link(folder)); }
+    static void Clear(string folder) {      // makes room among what is kept. A working copy may have somebody's own work in it, so it gets another name instead
+        if (!Directory.Exists(folder) || Link(folder) || !Git(folder)) { Drop(folder); return; } string to = folder + " (working copy)"; for (int i = 2; Has(to); ++i) to = folder + " (working copy " + i + ")"; Directory.Move(folder, to);
+    }
     public static string Remove(string game, Mod m, Dictionary<string, Need> needs) {
-        Setup.Good(game); if (m.Client) Setup.Closed(game); var now = Look(game, m, Setup.Look(game), Record(game), needs); if (now.Locked != "") throw new Problem(m.Name + " is " + now.Locked + "."); if (!now.Ours) throw new Problem("OwO Craft didn't install " + m.Name + ", so it leaves it alone.");
+        Setup.Good(game); if (m.Client) Setup.Closed(game); var now = Look(game, m, Setup.Look(game), Record(game), needs); if (now.Locked != "") throw new Problem(m.Name + " is " + now.Locked + "."); if (now.Copy) throw new Problem(m.Name + " is a working copy, left alone."); if (!now.Ours) throw new Problem("OwO Craft didn't install " + m.Name + ", so it leaves it alone.");
         foreach (var f in m.Files) { Setup.Unlist(game, f.Name); File.Delete(Setup.In(game, f.Name)); } foreach (string n in m.Folders) Drop(Addon(game, n)); Write(game, m.Id, null, null); Write(game, m.Id + "~", null, null); return m.Name;
     }
     // The version from before the last update changes places with the one that is there; again brings it back. One that wasn't ours isn't ours then either
@@ -146,7 +152,7 @@ static class Catalog {
 // ---- the program itself, without a window: both the Windows one and the page for Mac and Linux show this and pass on what is clicked
 class Row { public Mod Mod; public Here Here; public string Status = "", Newest = "", Meta = "", Lack = ""; public bool Want, Can, Update, Take, Warn; }      // Take: there, but not from us
 class App {
-    public string Game = "", Trouble = "", Say = "", ZipFrom = "web"; public State Tails = new State(); public Release Newest; public List<Mod> Mods = new List<Mod>(); public List<Banner> Banners = new List<Banner>(); public bool Busy, Over; public int Bar; public event Action Changed;
+    public string Game = "", Trouble = "", Say = "", ZipFrom = "web"; public State Tails = new State(); public Release Newest; public List<Mod> Mods = new List<Mod>(); List<Banner> usual = new List<Banner>(), early = new List<Banner>(); Release last; public bool Busy, Over; public int Bar; public event Action Changed;
     Dictionary<string, Need> needs = new Dictionary<string, Need>(); readonly Dictionary<string, Here> here = new Dictionary<string, Here>(); readonly Dictionary<string, string> newest = new Dictionary<string, string>(); readonly Dictionary<string, bool> want = new Dictionary<string, bool>(); int asked; bool list;
     void Tell() { var c = Changed; if (c != null) c(); }
     public void Choose(string g) { lock (this) { if (Busy || g == Game) return; Game = g; want.Clear(); Say = ""; Bar = 0; } Look(); }
@@ -158,7 +164,7 @@ class App {
     static void Start(Action a, bool back) { new Thread(() => a()) { IsBackground = back }.Start(); }
     public void Check() {      // everything on GitHub: OwO Tails, the list, and the newest version of each mod, a few at a time
         int me; lock (this) { Trouble = ""; Newest = null; newest.Clear(); list = false; me = ++asked; } Tell();
-        Start(() => { Release r = null; string t = ""; try { r = Web.Newest(); } catch (Exception e) { t = Setup.Say(e); } lock (this) { if (me != asked) return; Newest = r; Trouble = t; } Tell(); }, true);
+        Start(() => { Release r = null; string t = ""; try { r = Web.Newest(); } catch (Exception e) { t = Setup.Say(e); } lock (this) { if (me != asked) return; Newest = r; Trouble = t; if (r != null) last = r; } Tell(); }, true);
         Start(() => {
             string t = ""; try { t = Encoding.UTF8.GetString(Web.Get(Web.Craft + "mods.json", null)); } catch (Problem) { } Dictionary<string, Need> n; var l = Catalog.Read(t, out n); if (l.Count == 0) l = Catalog.Read(Setup.Builtin("mods.json"), out n);
             lock (this) { if (me != asked) return; Mods = l; needs = n; } Look(); var left = new Queue<Mod>(l.Where(m => !m.Own)); int going = 5;
@@ -168,7 +174,10 @@ class App {
             }, true);
         }, true);
     }
-    public void Pictures() { Start(() => { var b = Web.Banners(); lock (this) Banners = b; Tell(); }, true); }
+    public void Pictures() { Start(() => { var b = Web.Banners(false); lock (this) usual = b; Tell(); }, true); if (Setup.Betas) Start(() => { var b = Web.Banners(true); lock (this) early = b; Tell(); }, true); }
+    public List<Banner> Banners { get { lock (this) {      // a beta's picture only with betas ticked, once that beta is out and until its release is
+        if (!Setup.Betas || last == null) return usual; return early.Where(b => { string v = b.Version.Replace("-beta", " beta "); return v.Contains(" beta ") && Setup.Compare(v, last.Stable) > 0 && Setup.Compare(v, last.Version) <= 0; }).Concat(usual).ToList();
+    } } }
 
     // ---- what the window shows
     public List<Row> Rows() { lock (this) return Mods.Select(One).ToList(); }
@@ -176,7 +185,7 @@ class App {
         var r = new Row { Mod = m }; Here h; if (!here.TryGetValue(m.Id, out h)) h = new Here(); r.Here = h; string v; newest.TryGetValue(m.Id, out v); if (m.Id == "tails") v = Newest == null ? Trouble == "" ? null : "" : Newest.Version; r.Newest = v ?? ""; bool w; bool ticked = h.There;
         if (m.Id == "tails" && !h.There && Tails.Problem == "") ticked = true; r.Want = want.TryGetValue(m.Id, out w) ? w : ticked; r.Can = !Busy && Tails.Problem == "" && h.Locked == ""; r.Take = h.There && !h.Ours && h.Locked == "";
         string s = Regex.Replace(h.Shown, "^v(?=\\d)", ""), n = r.Newest.Length == 40 ? "" : Regex.Replace(r.Newest, "^v(?=\\d)", "");
-        if (h.Locked != "") r.Status = "Yours: " + h.Locked; else if (!h.There) r.Status = "Not installed"; else if (m.Id == "worgen") r.Status = "Installed";
+        if (h.Locked != "") r.Status = "Yours: " + h.Locked; else if (h.Copy) r.Status = "Yours: a working copy" + (s == "" ? "" : " \u00B7 " + s); else if (!h.There) r.Status = "Not installed"; else if (m.Id == "worgen") r.Status = "Installed";
         else if (m.Id == "tails") { bool old = Newest != null && (Tails.Version == "?" || Setup.Compare(Tails.Version, Newest.Version) < 0); r.Update = old || Newest != null && !Tails.Listed; r.Status = !Tails.Listed ? "Switched off in dlls.txt" : old ? "Update to " + Newest.Version : (Tails.Version == "?" ? "Old version" : (Newest != null && !Tails.Beta && Tails.Version == Newest.Version ? "Up to date \u00B7 " : "") + Tails.Version); }
         else if (r.Take) r.Status = "Installed elsewhere" + (s == "" ? "" : " \u00B7 " + s); else if (v == null) r.Status = "Checking... \u00B7 " + s; else if (v == "") r.Status = "Can't check \u00B7 " + s;
         else if (h.Token != v) { r.Update = true; r.Status = h.Token == "?" ? "Something is missing" : "Update" + (n == "" ? "" : " to " + n); } else r.Status = "Up to date \u00B7 " + s;
@@ -194,7 +203,7 @@ class App {
         }
     }
     public void None() { lock (this) foreach (var r in Mods.Select(One)) if (r.Can && r.Here.There && r.Here.Ours) want[r.Mod.Id] = false; else want.Remove(r.Mod.Id); lock (this) if (Mods.Count > 0 && Tails.Version == "") want["tails"] = false; Tell(); }      // everything of ours out, once the big button is pressed
-    // Without a window: /quiet status|install|worgen|noworgen|remove|removeall|betas|list <game folder> [result file], and /quiet get|drop|back <game folder> <result file> <mod>
+    // Without a window: /quiet status|install|worgen|noworgen|remove|removeall|betas|list <game folder> [result file], and /quiet get|take|drop|back <game folder> <result file> <mod>
     public static int Quiet(string[] a) {
         string end; int code = 0; Action<int, string> no = (n, s) => { };
         try {
@@ -204,7 +213,7 @@ class App {
             else {
                 Dictionary<string, Need> n; string t0; try { t0 = Encoding.UTF8.GetString(Web.Get(Web.Craft + "mods.json", null)); } catch (Problem) { t0 = Setup.Builtin("mods.json"); } var l = Catalog.Read(t0, out n);
                 if (a[1] == "list") { var t = Setup.Look(g); var r = Catalog.Record(g); end = string.Join("\n", l.Select(m => { var h = Catalog.Look(g, m, t, r, n); return m.Id + "|" + (h.There ? h.Ours ? "ours" : "theirs" : "no") + "|" + h.Token + "|" + h.Shown + "|" + h.Locked + "|" + string.Join(",", h.Missing); })); }
-                else { var m = l.FirstOrDefault(x => a.Length > 4 && x.Id == a[4]); if (m == null || m.Own || a[1] != "get" && a[1] != "drop" && a[1] != "back") throw new Problem("Not known: " + string.Join(" ", a.Skip(1))); end = a[1] == "get" ? Catalog.Install(g, m, Catalog.Newest(m), n, no) : a[1] == "back" ? Catalog.Back(g, m, n) : Catalog.Remove(g, m, n); }
+                else { var m = l.FirstOrDefault(x => a.Length > 4 && x.Id == a[4]); if (m == null || m.Own || a[1] != "get" && a[1] != "take" && a[1] != "drop" && a[1] != "back") throw new Problem("Not known: " + string.Join(" ", a.Skip(1))); end = a[1] == "get" || a[1] == "take" ? Catalog.Install(g, m, Catalog.Newest(m), n, no, a[1] == "take") : a[1] == "back" ? Catalog.Back(g, m, n) : Catalog.Remove(g, m, n); }
             }
         } catch (Exception e) { end = Setup.Say(e); code = 1; }
         if (a.Length > 3) File.WriteAllText(a[3], end); else Console.WriteLine(end); return code;
@@ -228,6 +237,19 @@ class App {
     public void Back(string id) { Row r; Dictionary<string, Need> n; string g = Game; lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null) return; r = One(m); n = needs; if (!r.Can || r.Here.Back == "") return; } Work(step => Catalog.Back(g, r.Mod, n) + (r.Mod.Client ? "" : " If the game is open, type /reload."), false); }
     public string Where(string id) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); return m == null ? "" : Catalog.Where(Game, m); } }
     public void Again(string id) { Row r; lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null || Newest == null && id == "tails") return; r = One(m); if (!r.Can) return; r.Want = true; } Do(new List<Row> { r }, false); }      // the round arrow: install once more, or take it over
+    // Force update: all of the list that is there, once more and whoever installed it. Working copies only if asked, links never; the worgen has no versions
+    List<Row> Forced(bool copies) { return Mods.Select(One).Where(r => r.Can && r.Here.There && r.Mod.Id != "worgen" && (copies || !r.Here.Copy) && (r.Mod.Id != "tails" || Newest != null)).ToList(); }
+    public int Copies { get { lock (this) return Forced(true).Count(r => r.Here.Copy); } } public bool CanForce { get { lock (this) return Forced(true).Count > 0; } }
+    public string ForceText { get { lock (this) {
+        var l = Forced(false); int c = Copies; string s = l.Count == 0 ? "All the mods of the list that you have are working copies: folders with .git in them." : "This installs the newest version of " + (l.Count == 1 ? "" : l.Count + " mods: ") + string.Join(", ", l.Take(8).Select(r => r.Mod.Name)) + (l.Count > 8 ? " and " + (l.Count - 8) + " more" : "") + ".";
+        return s + " OwO Craft keeps what it installs up to date from then on." + "\n\nWhat you have now is kept in the folder OwOCraft.backup." + (c > 0 ? " Changes you made in a working copy are not in the new version, but OwO Craft never deletes that folder." : "");
+    } } }
+    public string CopiesText { get { int c = Copies; return c == 0 ? "" : c == 1 ? "Also replace my working copy" : "Also replace my " + c + " working copies"; } }
+    public static string TakeText(Row r) {
+        if (r.Here.Copy) return r.Mod.Name + " is a working copy: a folder with .git in it. OwO Craft can replace it with the version from its GitHub page and keep it up to date from then on. Changes you made in it are not in the new version.\n\nThe whole folder is kept in OwOCraft.backup, and OwO Craft never deletes it.";
+        return r.Mod.Name + " is there already, but OwO Craft didn't install it. It can replace it with the version from its GitHub page and keep it up to date from then on.\n\nThe one you have now is kept in the folder OwOCraft.backup.";
+    }
+    public void Force(bool copies) { List<Row> l; lock (this) { l = Forced(copies); foreach (var r in l) r.Want = true; if (l.Count == 0 && !Busy) Say = "Nothing was changed."; } if (l.Count > 0) Do(l, false); else Tell(); }
     void Do(List<Row> jobs, bool forgetTails) {
         string g = Game; Release news = Newest; string from = ZipFrom; Dictionary<string, Need> n; lock (this) n = needs; jobs = jobs.OrderBy(r => r.Want ? r.Mod.Id == "tails" ? 1 : r.Mod.Id == "worgen" ? 3 : 2 : 0).ToList();
         if (jobs.Any(r => !r.Want && r.Mod.Id == "tails")) jobs.RemoveAll(r => !r.Want && r.Mod.Id == "worgen");      // goes with it
@@ -237,7 +259,7 @@ class App {
                 int k = i++; Action<int, string> part = (p, x) => step((k * 100 + p) / jobs.Count, x); string id = r.Mod.Id;
                 try {
                     if (!r.Want) good.Add((id == "tails" ? Setup.Remove(g, forgetTails) : id == "worgen" ? Setup.NoWorgen(g) : Catalog.Remove(g, r.Mod, n) + " is removed.").TrimEnd());
-                    else { good.Add(id == "tails" ? Setup.Install(g, news.Version, part) : id == "worgen" ? Setup.Worgen(g, from, part) : Catalog.Install(g, r.Mod, r.Newest != "" ? r.Newest : Catalog.Newest(r.Mod), n, part) + " is installed."); client |= r.Mod.Client; added |= !r.Here.There; if (r.Here.Missing.Any(x => x != "OwO Tails")) note += "\n" + r.Mod.Name + " needs " + string.Join(" and ", r.Here.Missing) + ": the RavenCraft launcher has it under Client."; }
+                    else { good.Add(id == "tails" ? Setup.Install(g, news.Version, part) : id == "worgen" ? Setup.Worgen(g, from, part) : Catalog.Install(g, r.Mod, r.Newest != "" ? r.Newest : Catalog.Newest(r.Mod), n, part, r.Here.Copy) + " is installed."); client |= r.Mod.Client; added |= !r.Here.There; if (r.Here.Missing.Any(x => x != "OwO Tails")) note += "\n" + r.Mod.Name + " needs " + string.Join(" and ", r.Here.Missing) + ": the RavenCraft launcher has it under Client."; }
                     lock (this) want.Remove(id);
                 } catch (Exception e) { bad.Add(r.Mod.Name + ": " + Setup.Say(e).Split('\n')[0]); }
             }
