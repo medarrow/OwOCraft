@@ -19,7 +19,7 @@ using System.Threading;
 
 [assembly: AssemblyTitle("OwO Craft")]
 [assembly: AssemblyProduct("OwO Craft")]
-[assembly: AssemblyVersion(Setup.Mine + ".0.0")]
+[assembly: AssemblyVersion(Setup.Four)]
 
 static class Program {
     static readonly object Key = new object(); static Theme theme = Theme.Of(Setup.Look_); static bool basic = Setup.Look_ == "simple"; static string Look { get { return basic ? "simple" : theme.Id; } } static int made; static string Worn { get { return Look == "custom" ? "custom" + made : Look; } } static readonly App app = new App(); static string secret = ""; static int change, pages; static DateTime alone = DateTime.Now;
@@ -30,7 +30,7 @@ static class Program {
         var rows = app.Rows(); string now = app.Now(), go = app.Button(), a = app.Paper(0), b_ = app.Paper(1); var gone = app.Leaving();
         lock (app) using (var m = new MemoryStream()) {
             using (var j = new Utf8JsonWriter(m)) {
-                j.WriteStartObject(); foreach (var x in new Dictionary<string, string> { { "theme", Worn }, { "game", app.Game }, { "now", now }, { "say", app.Say }, { "go", go }, { "news", a }, { "installed", b_ }, { "mine", Setup.Mine }, { "newest", app.Newest == null ? "" : app.Newest.Version }, { "renew", app.Newest == null ? "" : app.Newest.NewSetup }, { "problem", app.Tails.Problem }, { "force", app.CanForce ? app.ForceText : "" }, { "copies", app.CopiesText }, { "renewText", App.RenewText }, { "plan", app.Plan }, { "planText", app.AskText }, { "zip", app.ZipFrom == "web" ? "" : Path.GetFileName(app.ZipFrom) } }) j.WriteString(x.Key, x.Value);
+                j.WriteStartObject(); foreach (var x in new Dictionary<string, string> { { "theme", Worn }, { "game", app.Game }, { "now", now }, { "say", app.Say }, { "go", go }, { "news", a }, { "installed", b_ }, { "mine", Setup.Mine }, { "feedback", Setup.Feedback }, { "newest", app.Newest == null ? "" : app.Newest.Version }, { "renew", app.Newest == null ? "" : app.Newest.NewSetup }, { "problem", app.Tails.Problem }, { "force", app.CanForce ? app.ForceText : "" }, { "copies", app.CopiesText }, { "renewText", App.RenewText }, { "plan", app.Plan }, { "planText", app.AskText }, { "zip", app.ZipFrom == "web" ? "" : Path.GetFileName(app.ZipFrom) } }) j.WriteString(x.Key, x.Value);
                 foreach (var x in new Dictionary<string, bool> { { "busy", app.Busy }, { "later", app.Later }, { "asks", app.Asks }, { "can", app.Ready() || app.Trouble != "" && app.Newest == null && !app.Busy }, { "betas", Setup.Betas }, { "still", Setup.Still }, { "logo", Setup.Logo }, { "loader", app.Tails.Problem == "" && !app.Tails.Loader }, { "voices", app.Tails.Worgen } }) j.WriteBoolean(x.Key, x.Value); j.WriteNumber("bar", app.Bar);
                 j.WriteStartArray("banners"); foreach (var b in app.Banners) { j.WriteStartArray(); j.WriteStringValue(b.Id); j.WriteStringValue(b.Text); j.WriteEndArray(); } j.WriteEndArray(); j.WriteStartArray("leaving"); foreach (var r in gone) j.WriteStringValue(r.Mod.Id); j.WriteEndArray(); j.WriteStartArray("mods");
                 foreach (var r in rows) {

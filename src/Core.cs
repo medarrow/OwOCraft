@@ -63,7 +63,7 @@ static class Web {
                 r.News.Add(new KeyValuePair<string, string[]>(e.Groups[1].Value, Regex.Matches(e.Groups[2].Value, "\"((?:[^\"\\\\]|\\\\.)*)\"").Cast<Match>().Select(x => Regex.Replace(x.Groups[1].Value, @"\\(.)", "$1")).ToArray()));
         } catch (Problem) { }
         try {
-            string t = Encoding.ASCII.GetString(Get(Craft + "version.txt", null)); Match v = Regex.Match(t, @"^(\d{1,4}\.\d{1,4})\r?\n"), f = Regex.Match(t, @"(?m)^([0-9a-f]{64}) " + Regex.Escape(Setup.File_) + @"\s*$");
+            string t = Encoding.ASCII.GetString(Get(Craft + "version.txt", null)); Match v = Regex.Match(t, @"^(\d{1,4}\.\d{1,4}(?:\.\d{1,4})?)\r?\n"), f = Regex.Match(t, @"(?m)^([0-9a-f]{64}) " + Regex.Escape(Setup.File_) + @"\s*$");
             if (v.Success && f.Success && new Version(v.Groups[1].Value) > new Version(Setup.Mine)) { r.NewSetup = v.Groups[1].Value; r.Print = f.Groups[1].Value; }
         } catch (Problem) { }
         return r;
@@ -113,8 +113,17 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.3";
+    public const string Mine = "1.4";      // or "1.4.1": 1.3 and older only know two numbers and pass over such a one
 #endif
+    public const string Four = Mine + ".0.0";      // Windows wants four numbers: with a Mine of three only ".0"
+    public static string Feedback { get {      // a new post on GitHub, begun already; nothing is sent until they press the button there
+#if UNIX
+        string on = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX) ? "Mac" : "Linux";
+#else
+        string on = "Windows";
+#endif
+        return "https://github.com/medarrow/OwOCraft/issues/new?title=Feedback&body=" + Uri.EscapeDataString("What do you like? What could be better?\n\n\n\nOwO Craft " + Mine + " on " + on);
+    } }
 #if UNIX
     public static readonly string File_ = OperatingSystem.IsMacOS() ? "OwOCraft-mac" : "OwOCraft-linux";
 #else
