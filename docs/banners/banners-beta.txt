@@ -1,2 +1,3 @@
+0.8.0-beta1|0.8.0-beta1.jpg|OwO Tails 0.8.0 beta 1: furs, eyes, makeup and ears of your own for the Cataclysm worgen, and a new colour window.
 0.7.0-beta2|0.7.0-beta2.jpg|OwO Tails 0.7.0 beta 2: ears on your portrait, tails in other addons' windows, and no more tail in your hand after logging out and in.
 0.7.0-beta1|0.7.0-beta1.jpg|OwO Tails 0.7.0 beta 1: see the tails of players outside your guild, and give your ears their own colours.
