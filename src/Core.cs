@@ -106,7 +106,7 @@ static class Web {
 // ---- what is in the game folder
 class State {
     public string Problem = "", Version = "";      // "" not installed, "?" too old or unknown
-    public bool Listed, Loader, Worgen, OldWorgen; // in dlls.txt; something there that reads dlls.txt; the Cataclysm worgen; one from before Running Wild, with an OwO Tails that knows it
+    public bool Listed, Loader, Worgen, OldWorgen, SmallFurs; // in dlls.txt; something there that reads dlls.txt; the Cataclysm worgen; one from before Running Wild, with an OwO Tails that knows it; one without the large furs, the same
     public bool Beta { get { return Version.Contains("beta"); } }
 }
 
@@ -204,7 +204,8 @@ static partial class Setup {
         string f = In(game, Dll); if (File.Exists(f)) s.Version = VersionOf(File.ReadAllBytes(f));
         s.Listed = Listed(game, Dll); s.Loader = File.Exists(In(game, "VanillaFixes.exe")) || File.Exists(In(game, "VfPatcher.dll"));
         s.Worgen = File.Exists(In(Folder(game), "models\\Worgen_M.m2")) && File.Exists(In(Folder(game), "models\\Worgen_F.m2"));
-        s.OldWorgen = s.Worgen && s.Version != "?" && Compare(s.Version, "0.7.0 beta 2") > 0 && new[] { "M", "F" }.Any(x => Lacks(In(Folder(game), "models\\Worgen_" + x + ".m2"), 618)); return s;
+        s.OldWorgen = s.Worgen && s.Version != "?" && Compare(s.Version, "0.7.0 beta 2") > 0 && new[] { "M", "F" }.Any(x => Lacks(In(Folder(game), "models\\Worgen_" + x + ".m2"), 618));
+        s.SmallFurs = s.Worgen && s.Version != "?" && Compare(s.Version, "0.9.0 beta 1") >= 0 && new[] { "male", "female" }.Any(x => !File.Exists(In(Folder(game), "worgen\\" + x + "\\large\\skin00.blp"))); return s;
     }
 #if UNIX
     static int[] Number(byte[] b) { for (int i = 0; i + 16 < b.Length; i += 4) if (b[i] == 0xBD && b[i + 1] == 0x04 && b[i + 2] == 0xEF && b[i + 3] == 0xFE && b[i + 4] == 0 && b[i + 6] == 1) return new[] { BitConverter.ToUInt16(b, i + 10), (int)BitConverter.ToUInt16(b, i + 8) }; return null; }      // the version Windows shows for a program

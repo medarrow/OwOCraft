@@ -301,7 +301,7 @@ static class Installer {
             byte[] t = src.Need("DBFilesClient/CharSections.dbc"); int rows = BitConverter.ToInt32(t, 4), size = BitConverter.ToInt32(t, 12), names = 20 + rows * size;
             for (int s = 0; s < 2; ++s) {
                 string sex = s == 0 ? "male" : "female", w = "worgen" + sex, dir = "character/worgen/" + sex + "/", to = "worgen\\" + sex + "\\"; step(5 + s * 35, "Making the " + sex + " worgen...");
-                Func<string, string, bool, bool> put = (f, n, small) => { byte[] b = src.Get(dir + f); if (b == null) return false; made[to + n] = small ? Half(b) : b; return true; };
+                Func<string, string, bool, bool> put = (f, n, small) => { byte[] b = src.Get(dir + f); if (b == null) return false; made[to + n] = small ? Half(b) : b; if (small) made[to + "large\\" + n] = b; return true; };      // large: as they came, for OwO Tails' larger skins
                 // Which furs there are, and the faces made for each: the table beside them knows. Other files lie about from older versions of the model
                 var furs = new HashSet<int>(); var faces = new List<string[]>();
                 for (int i = 0; i < rows; ++i) {
@@ -333,7 +333,7 @@ static class Installer {
         root = Setup.In(game, "Interface\\AddOns\\OwOTails") + "/"; made = made.ToDictionary(f => f.Key.Replace('\\', '/'), f => f.Value);
 #endif
         string bar = Path.DirectorySeparatorChar.ToString();
-        foreach (string s in new[] { "male", "female" }) { Directory.CreateDirectory(root + "worgen" + bar + s); foreach (string f in Directory.GetFiles(root + "worgen" + bar + s)) if (Ours.IsMatch(Path.GetFileName(f).ToLowerInvariant())) File.Delete(f); }
+        foreach (string s in new[] { "male", "female" }) { foreach (string d in new[] { s, s + bar + "large" }) { Directory.CreateDirectory(root + "worgen" + bar + d); foreach (string f in Directory.GetFiles(root + "worgen" + bar + d)) if (Ours.IsMatch(Path.GetFileName(f).ToLowerInvariant())) File.Delete(f); } }
         Directory.CreateDirectory(root + "worgen" + bar + "helmets"); Directory.CreateDirectory(root + "models"); foreach (var f in made) if (!f.Key.EndsWith(".ogg") || !File.Exists(root + f.Key)) File.WriteAllBytes(root + f.Key, f.Value);      // voice lines of your own stay
         step(100, "Done"); return string.Format("{0} furs for her, {1} for him, {2} helmets and {3} voice lines.", counts[1], counts[0], caps, voices);
     }
