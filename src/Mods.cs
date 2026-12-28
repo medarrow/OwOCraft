@@ -33,7 +33,7 @@ static class Json {
 class Need { public string Name, File, Url; }
 class Part { public string Name, Asset, Print; }      // a file that goes next to WoW.exe: from the zip, or a file of its own on the release page
 class Mod {
-    public string Id, Name, Kind, Category, Text, By, Repo, Branch = "", Asset = "", Tag = ""; public List<string> Folders = new List<string>(), Needs = new List<string>(); public List<Part> Files = new List<Part>();
+    public string Id, Name, Kind, Category, Text, By, Repo, Branch = "", Asset = "", Tag = ""; public bool Ticked; public List<string> Folders = new List<string>(), Needs = new List<string>(); public List<Part> Files = new List<Part>();
     public bool Client { get { return Kind == "client"; } } public bool Own { get { return Id == "tails" || Id == "worgen"; } }      // OwO Tails and its worgen have code of their own (Core.cs, Worgen.cs)
     public string Page { get { return Web.Hub + Repo; } }
 }
@@ -48,7 +48,7 @@ static class Catalog {
         var all = new List<Mod>(); needs = new Dictionary<string, Need>(); Dictionary<string, object> top; try { top = (Dictionary<string, object>)Json.Read(text); } catch (Exception) { return all; }
         object o; if (top.TryGetValue("needs", out o) && o is Dictionary<string, object>) foreach (var n in (Dictionary<string, object>)o) { var d = n.Value as Dictionary<string, object>; if (d != null && Dll.IsMatch(S(d, "file")) && S(d, "url").StartsWith("https://github.com/")) needs[n.Key] = new Need { Name = n.Key, File = S(d, "file"), Url = S(d, "url") }; }
         foreach (var x in L(top, "mods").OfType<Dictionary<string, object>>()) {
-            var m = new Mod { Id = S(x, "id"), Name = S(x, "name"), Kind = S(x, "kind"), Category = S(x, "category"), Text = S(x, "text"), By = S(x, "by"), Repo = S(x, "repo"), Branch = S(x, "branch"), Asset = S(x, "asset"), Tag = S(x, "tag") };
+            var m = new Mod { Id = S(x, "id"), Name = S(x, "name"), Kind = S(x, "kind"), Category = S(x, "category"), Text = S(x, "text"), By = S(x, "by"), Repo = S(x, "repo"), Branch = S(x, "branch"), Asset = S(x, "asset"), Tag = S(x, "tag"), Ticked = x.ContainsKey("ticked") && true.Equals(x["ticked"]) };
             m.Folders = L(x, "folders").OfType<string>().ToList(); m.Needs = L(x, "needs").OfType<string>().ToList(); foreach (var f in L(x, "files").OfType<Dictionary<string, object>>()) m.Files.Add(new Part { Name = S(f, "name"), Asset = S(f, "asset"), Print = S(f, "sha256").ToLowerInvariant() });
             bool good = Regex.IsMatch(m.Id, "^[a-z0-9-]{1,40}$") && m.Name != "" && (m.Kind == "addon" || m.Kind == "client") && Repo.IsMatch(m.Repo) && all.All(y => y.Id != m.Id) && m.Folders.All(f => Name.IsMatch(f) && !f.EndsWith(".") && !f.StartsWith("Blizzard_", StringComparison.OrdinalIgnoreCase)) && m.Files.All(f => Dll.IsMatch(f.Name) && Regex.IsMatch(f.Print, "^[0-9a-f]{64}$") && Regex.IsMatch(f.Asset, @"^[\w.-]{0,80}$"))
                 && Regex.IsMatch(m.Branch, @"^[\w.-]{0,60}$") && Regex.IsMatch(m.Asset, @"^[\w.{}-]{0,80}$") && Regex.IsMatch(m.Tag, @"^[\w.-]{0,60}$");
@@ -113,22 +113,22 @@ static class Catalog {
             foreach (string name in m.Folders) {
                 string to = Addon(game, name), old = Path.Combine(tmp, "old", name), fresh = Path.Combine(tmp, "new", name);
                 if (Directory.Exists(to)) { if (Git(to)) { old = Path.Combine(kept, name); Clear(old); }      // straight to where it stays: the other place is emptied at the end
-                    Directory.Move(to, old); done.Add(() => Directory.Move(old, to)); } Directory.Move(fresh, to); done.Add(() => Directory.Delete(to, true));
+                    Shift(to, old); done.Add(() => Shift(old, to)); } Shift(fresh, to); done.Add(() => Directory.Delete(to, true));
             }
             foreach (var f in m.Files) {
-                string to = Setup.In(game, f.Name), old = Path.Combine(tmp, "old", f.Name), fresh = Path.Combine(tmp, f.Name); if (File.Exists(to)) { File.Move(to, old); done.Add(() => File.Move(old, to)); } File.Move(fresh, to); done.Add(() => File.Delete(to));
+                string to = Setup.In(game, f.Name), old = Path.Combine(tmp, "old", f.Name), fresh = Path.Combine(tmp, f.Name); if (File.Exists(to)) { Shift(to, old); done.Add(() => Shift(old, to)); } Shift(fresh, to); done.Add(() => File.Delete(to));
                 bool on = Setup.Listed(game, f.Name); Setup.List(game, f.Name); if (!on) { string n = f.Name; done.Add(() => Setup.Unlist(game, n)); }
             }
             string shown = m.Folders.Count > 0 ? TocVersion(Addon(game, m.Folders[0]), m.Folders[0]) : ""; if (shown == "") shown = Regex.Replace(token, "^v(?=\\d)", ""); if (m.Branch != "" && shown == token) shown = token.Substring(0, 7); Write(game, m.Id, token, shown.Replace("|", "")); done.Clear(); if (now.There) Write(game, m.Id + "~", now.Ours ? now.Token : "", now.Shown); else Write(game, m.Id + "~", null, null);
             // what was there before is kept, one copy of each
-            try { foreach (string o in Directory.GetFileSystemEntries(Path.Combine(tmp, "old"))) { string k = Path.Combine(kept, Path.GetFileName(o)); if (Directory.Exists(o)) { Clear(k); Directory.Move(o, k); } else { File.Delete(k); File.Move(o, k); } } if (!Directory.EnumerateFileSystemEntries(kept).Any()) Directory.Delete(kept); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { foreach (string o in Directory.GetFileSystemEntries(Path.Combine(tmp, "old"))) { string k = Path.Combine(kept, Path.GetFileName(o)); if (Directory.Exists(o)) { Clear(k); Shift(o, k); } else { File.Delete(k); Shift(o, k); } } if (!Directory.EnumerateFileSystemEntries(kept).Any()) Directory.Delete(kept); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             step(100, ""); return m.Name + " " + shown;
         } catch (Exception) { for (int i = done.Count - 1; i >= 0; --i) try { done[i](); } catch (Exception) { } throw; }
         finally { try { Drop(tmp); } catch (Exception) { } }
     }
     static void Drop(string folder) { if (Directory.Exists(folder)) Directory.Delete(folder, !Link(folder)); }
     static void Clear(string folder) {      // makes room among what is kept. A working copy may have somebody's own work in it, so it gets another name instead
-        if (!Directory.Exists(folder) || Link(folder) || !Git(folder)) { Drop(folder); return; } string to = folder + " (working copy)"; for (int i = 2; Has(to); ++i) to = folder + " (working copy " + i + ")"; Directory.Move(folder, to);
+        if (!Directory.Exists(folder) || Link(folder) || !Git(folder)) { Drop(folder); return; } string to = folder + " (working copy)"; for (int i = 2; Has(to); ++i) to = folder + " (working copy " + i + ")"; Shift(folder, to);
     }
     public static string Remove(string game, Mod m, Dictionary<string, Need> needs) {
         Setup.Good(game); if (m.Client) Setup.Closed(game); var now = Look(game, m, Setup.Look(game), Record(game), needs); if (now.Locked != "") throw new Problem(m.Name + " is " + now.Locked + "."); if (now.Copy) throw new Problem(m.Name + " is a working copy, left alone."); if (!now.Ours) throw new Problem("OwO Craft didn't install " + m.Name + ", so it leaves it alone.");
@@ -145,17 +145,23 @@ static class Catalog {
         } catch (Exception) { for (int i = done.Count - 1; i >= 0; --i) try { done[i](); } catch (Exception) { } throw; }
         Write(game, m.Id, was[1] == "" ? null : was[1], was[2]); Write(game, m.Id + "~", now.Ours ? now.Token : "", now.Shown); return m.Name + (was[2] == "" ? "" : " " + was[2]) + " is back.";
     }
-    static void Shift(string from, string to) { if (Directory.Exists(from)) Directory.Move(from, to); else File.Move(from, to); }
+    static void Shift(string from, string to) {      // a virus scanner or the like may hold on to something new for a moment, so this tries for about 2 seconds
+        for (int i = 0; ; ++i) {
+            try { if (Directory.Exists(from)) Directory.Move(from, to); else File.Move(from, to); return; }
+            catch (IOException) { if (i == 20 || !Has(from) || Has(to)) throw; } catch (UnauthorizedAccessException) { if (i == 20 || !Has(from) || Has(to)) throw; }
+            Thread.Sleep(100);
+        }
+    }
     public static string Where(string game, Mod m) { return m.Folders.Count > 0 && Directory.Exists(Addon(game, m.Folders[0])) ? Addon(game, m.Folders[0]) : m.Id == "worgen" ? Addon(game, "OwOTails") : game; }
 }
 
 // ---- the program itself, without a window: both the Windows one and the page for Mac and Linux show this and pass on what is clicked
-class Row { public Mod Mod; public Here Here; public string Status = "", Newest = "", Meta = "", Lack = ""; public bool Want, Can, Update, Take, Warn; }      // Take: there, but not from us
+class Row { public Mod Mod; public Here Here; public string Status = "", Newest = "", Meta = "", Lack = ""; public bool Want, Can, Update, Take, Warn, Given; }      // Take: there, but not from us. Given: ticked for somebody new, unless they take it out
 class App {
     public string Game = "", Trouble = "", Say = "", ZipFrom = "web"; public State Tails = new State(); public Release Newest; public List<Mod> Mods = new List<Mod>(); List<Banner> usual = new List<Banner>(), early = new List<Banner>(); Release last; public bool Busy, Over; public int Bar; public event Action Changed;
-    Dictionary<string, Need> needs = new Dictionary<string, Need>(); readonly Dictionary<string, Here> here = new Dictionary<string, Here>(); readonly Dictionary<string, string> newest = new Dictionary<string, string>(); readonly Dictionary<string, bool> want = new Dictionary<string, bool>(); int asked; bool list;
+    Dictionary<string, Need> needs = new Dictionary<string, Need>(); readonly Dictionary<string, Here> here = new Dictionary<string, Here>(); readonly Dictionary<string, string> newest = new Dictionary<string, string>(); readonly Dictionary<string, bool> want = new Dictionary<string, bool>(); int asked; bool list, went;
     void Tell() { var c = Changed; if (c != null) c(); }
-    public void Choose(string g) { lock (this) { if (Busy || g == Game) return; Game = g; want.Clear(); Say = ""; Bar = 0; } Look(); }
+    public void Choose(string g) { lock (this) { if (Busy || g == Game) return; Game = g; want.Clear(); went = false; Say = ""; Bar = 0; } Look(); }
     public void Look() {
         string g = Game; State s; var h = new Dictionary<string, Here>(); List<Mod> all; Dictionary<string, Need> n; lock (this) { all = Mods; n = needs; }
         try { s = Setup.Look(g); if (s.Problem == "") { var r = Catalog.Record(g); foreach (var m in all) h[m.Id] = Catalog.Look(g, m, s, r, n); } } catch (Exception e) { s = new State { Problem = Setup.Say(e) }; }
@@ -181,15 +187,18 @@ class App {
 
     // ---- what the window shows
     public List<Row> Rows() { lock (this) return Mods.Select(One).ToList(); }
+    // What is ticked before anybody clicks: what is there, OwO Tails, and for somebody new, with nothing of ours yet, also the ones marked "ticked" in mods.json
+    bool Usual(Mod m, Here h) { return h.There || Tails.Problem == "" && here.ContainsKey(m.Id) && (m.Id == "tails" || m.Ticked && !went && !here.Values.Any(x => x.There && x.Ours)); }
     Row One(Mod m) {
-        var r = new Row { Mod = m }; Here h; if (!here.TryGetValue(m.Id, out h)) h = new Here(); r.Here = h; string v; newest.TryGetValue(m.Id, out v); if (m.Id == "tails") v = Newest == null ? Trouble == "" ? null : "" : Newest.Version; r.Newest = v ?? ""; bool w; bool ticked = h.There;
-        if (m.Id == "tails" && !h.There && Tails.Problem == "" && here.ContainsKey(m.Id)) ticked = true; r.Want = want.TryGetValue(m.Id, out w) ? w : ticked; r.Can = !Busy && Tails.Problem == "" && h.Locked == ""; r.Take = h.There && !h.Ours && h.Locked == "";
+        var r = new Row { Mod = m }; Here h; if (!here.TryGetValue(m.Id, out h)) h = new Here(); r.Here = h; string v; newest.TryGetValue(m.Id, out v); if (m.Id == "tails") v = Newest == null ? Trouble == "" ? null : "" : Newest.Version; r.Newest = v ?? ""; bool w;
+        r.Given = !h.There && Usual(m, h); r.Want = want.TryGetValue(m.Id, out w) ? w : Usual(m, h); r.Can = !Busy && Tails.Problem == "" && h.Locked == ""; r.Take = h.There && !h.Ours && h.Locked == "";
         string s = Regex.Replace(h.Shown, "^v(?=\\d)", ""), n = r.Newest.Length == 40 ? "" : Regex.Replace(r.Newest, "^v(?=\\d)", "");
         if (h.Locked != "") r.Status = "Yours: " + h.Locked; else if (h.Copy) r.Status = "Yours: a working copy" + (s == "" ? "" : " \u00B7 " + s); else if (!h.There) r.Status = "Not installed"; else if (m.Id == "worgen") { r.Update = Tails.OldWorgen; r.Status = r.Update ? "Update with Running Wild" : "Installed"; }
         else if (m.Id == "tails") { bool old = Newest != null && (Tails.Version == "?" || Setup.Compare(Tails.Version, Newest.Version) < 0); r.Update = old || Newest != null && !Tails.Listed; r.Status = !Tails.Listed ? "Switched off in dlls.txt" : old ? "Update to " + Newest.Version : (Tails.Version == "?" ? "Old version" : (Newest != null && !Tails.Beta && Tails.Version == Newest.Version ? "Up to date \u00B7 " : "") + Tails.Version); }
         else if (r.Take) r.Status = "Installed elsewhere" + (s == "" ? "" : " \u00B7 " + s); else if (v == null) r.Status = "Checking... \u00B7 " + s; else if (v == "") r.Status = "Can't check \u00B7 " + s;
         else if (h.Token != v) { r.Update = true; r.Status = h.Token == "?" ? "Something is missing" : "Update" + (n == "" ? "" : " to " + n); } else r.Status = "Up to date \u00B7 " + s;
-        r.Warn = h.Missing.Count > 0; r.Lack = r.Warn ? "Needs " + string.Join(" and ", h.Missing) : ""; r.Meta = h.There ? r.Status : m.Category + (n == "" ? "" : " \u00B7 " + n); return r;
+        var lack = h.Missing; if (lack.Contains("OwO Tails") && Mods.Any(x => x.Id == "tails" && One(x).Want)) lack = lack.Where(x => x != "OwO Tails").ToList(); r.Warn = lack.Count > 0; r.Lack = r.Warn ? "Needs " + string.Join(" and ", lack) : "";      // not if it comes along
+        r.Meta = h.There ? r.Status : m.Category + (n == "" ? "" : " \u00B7 " + n); return r;
     }
     public bool Settled { get { lock (this) return (Newest != null || Trouble != "") && list; } }
     public string Paper(int sub) {      // the text on the home page; # starts a heading, ! a small line, * a smaller heading with a number after |
@@ -202,7 +211,7 @@ class App {
             return t + "#Loaded by\n" + (Tails.Loader ? "VanillaFixes" : "VanillaFixes is missing") + "\n\n#This program\nOwO Craft " + Setup.Mine;
         }
     }
-    public void None() { lock (this) foreach (var r in Mods.Select(One)) if (r.Can && r.Here.There && r.Here.Ours) want[r.Mod.Id] = false; else want.Remove(r.Mod.Id); lock (this) if (Mods.Count > 0 && Tails.Version == "") want["tails"] = false; Tell(); }      // everything of ours out, once the big button is pressed
+    public void None() { lock (this) foreach (var r in Mods.Select(One)) if (r.Can && r.Here.There && r.Here.Ours) want[r.Mod.Id] = false; else if (r.Given) want[r.Mod.Id] = false; else want.Remove(r.Mod.Id); Tell(); }      // everything of ours out, once the big button is pressed
     // Without a window: /quiet status|install|worgen|noworgen|remove|removeall|betas|list <game folder> [result file], and /quiet get|take|drop|back <game folder> <result file> <mod>
     public static int Quiet(string[] a) {
         string end; int code = 0; Action<int, string> no = (n, s) => { };
@@ -240,13 +249,13 @@ class App {
     public List<Row> Leaving() { lock (this) return Changes().Where(r => !r.Want).ToList(); }
 
     // ---- what clicking does. A mod that somebody else installed is only ticked again after asking: Take()
-    public void Tick(string id, bool on) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null || Busy) return; var r = One(m); if (!r.Can || r.Take) return; if (on == r.Here.There && !(id == "tails" && !on)) want.Remove(id); else want[id] = on; if (id == "tails" && on) want.Remove("worgen"); if (id == "worgen" && on) want["tails"] = true; if (want.ContainsKey("tails") && want["tails"] && here.ContainsKey("tails") && here["tails"].There) want.Remove("tails"); if (id == "tails" && !on) want["worgen"] = false; } Tell(); }
+    public void Tick(string id, bool on) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null || Busy) return; var r = One(m); if (!r.Can || r.Take) return; if (on == Usual(m, r.Here) && !(id == "tails" && !on)) want.Remove(id); else want[id] = on; if (id == "tails" && on) want.Remove("worgen"); if (id == "worgen" && on) want["tails"] = true; if (want.ContainsKey("tails") && want["tails"] && here.ContainsKey("tails") && here["tails"].There) want.Remove("tails"); if (id == "tails" && !on) want["worgen"] = false; } Tell(); }
     public void Work(Func<Action<int, string>, string> what, bool end) {
         lock (this) { if (Busy) return; Busy = true; Say = ""; Bar = 0; } Tell();
         Start(() => { bool ok = false; string s; try { s = what((n, x) => { lock (this) { Bar = Math.Max(0, Math.Min(100, n)); if (x != "") Say = x; } Tell(); }); ok = true; } catch (Exception e) { s = Setup.Say(e); } Look(); lock (this) { Busy = false; Bar = ok ? 100 : 0; Say = s; if (ok && end) Over = true; } Tell(); }, false);      // looks first: or the button says Install for a moment more
     }
     public void Go(bool forgetTails) {      // the big button
-        List<Row> jobs; lock (this) { if (Newest == null) { if (Trouble != "") Check(); return; } if (!Ready()) return; jobs = Self ? null : Changes(); if (jobs != null && jobs.Count == 0) jobs = Updates(); } if (jobs == null) Renew(); else Do(jobs, forgetTails);
+        List<Row> jobs; lock (this) { if (Newest == null) { if (Trouble != "") Check(); return; } if (!Ready()) return; jobs = Self ? null : Changes(); if (jobs != null) { foreach (var r in jobs) want[r.Mod.Id] = r.Want; went = true; if (jobs.Count == 0) jobs = Updates(); } } if (jobs == null) Renew(); else Do(jobs, forgetTails);
     }
     public void Back(string id) { Row r; Dictionary<string, Need> n; string g = Game; lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); if (m == null) return; r = One(m); n = needs; if (!r.Can || r.Here.Back == "") return; } Work(step => Catalog.Back(g, r.Mod, n) + (r.Mod.Client ? "" : " If the game is open, type /reload."), false); }
     public string Where(string id) { lock (this) { var m = Mods.FirstOrDefault(x => x.Id == id); return m == null ? "" : Catalog.Where(Game, m); } }

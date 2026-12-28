@@ -35,7 +35,7 @@ static class Program {
                 j.WriteStartArray("banners"); foreach (var b in app.Banners) { j.WriteStartArray(); j.WriteStringValue(b.Id); j.WriteStringValue(b.Text); j.WriteEndArray(); } j.WriteEndArray(); j.WriteStartArray("leaving"); foreach (var r in gone) j.WriteStringValue(r.Mod.Id); j.WriteEndArray(); j.WriteStartArray("mods");
                 foreach (var r in rows) {
                     j.WriteStartObject(); foreach (var x in new Dictionary<string, string> { { "id", r.Mod.Id }, { "name", r.Mod.Name }, { "by", r.Mod.By }, { "text", r.Mod.Text }, { "category", r.Mod.Category }, { "meta", r.Meta }, { "lack", r.Lack }, { "ask", r.Take ? App.TakeText(r) : "" }, { "back", r.Here.Back }, { "url", "https://github.com/" + r.Mod.Repo } }) j.WriteString(x.Key, x.Value);
-                    foreach (var x in new Dictionary<string, bool> { { "client", r.Mod.Client }, { "there", r.Here.There }, { "ours", r.Here.Ours }, { "want", r.Want }, { "can", r.Can }, { "take", r.Take }, { "update", r.Update }, { "good", r.Here.There && r.Status.StartsWith("Up to date") } }) j.WriteBoolean(x.Key, x.Value); j.WriteEndObject();
+                    foreach (var x in new Dictionary<string, bool> { { "client", r.Mod.Client }, { "there", r.Here.There }, { "ours", r.Here.Ours }, { "want", r.Want }, { "given", r.Given }, { "can", r.Can }, { "take", r.Take }, { "update", r.Update }, { "good", r.Here.There && r.Status.StartsWith("Up to date") } }) j.WriteBoolean(x.Key, x.Value); j.WriteEndObject();
                 }
                 j.WriteEndArray(); j.WriteEndObject();
             }
