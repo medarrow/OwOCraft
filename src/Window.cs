@@ -58,7 +58,7 @@ class Window : Form {
         kind.Click += (s, e) => { var m = new List_(false); foreach (string c in new[] { "" }.Concat(app.Rows().Where(r => !r.Mod.Client).Select(r => r.Mod.Category).Distinct().OrderBy(x => x))) { string v = c; m.Add(c == "" ? "All categories" : c, null, c == category, () => { category = v; foreach (var x in shelves) x.Top_(); Show_(); }); } m.Show(kind, 0, kind.Height); };
         foreach (var x in shelves) x.Did += Did; game.TextChanged += (s, e) => app.Choose(game.Text.Trim()); go.Click += (s, e) => Go(); tip.SetToolTip(force, "Install the newest version of every mod you have once more, also of those from elsewhere"); force.Click += (s, e) => { bool copies; if (Ask("Force update", app.ForceText, "Update", app.CopiesText == "" ? null : app.CopiesText, false, out copies)) app.Force(copies); }; none.Click += (s, e) => { app.None(); if (app.Leaving().Count > 0) Go(); }; Activated += (s, e) => { if (!app.Busy) app.Look(); Greet(); };
         FormClosing += (s, e) => { if (app.Busy) { e.Cancel = true; say.Text = "One moment, still busy..."; } }; StartPosition = FormStartPosition.CenterScreen; app.Game = chosen ?? Setup.Find(); game.Text = app.Game; game.Select(0, 0); Wear(Setup.Look_); ActiveControl = go; app.Look(); if (app.Tails.Problem != "") page = 3; Show_();
-        app.Changed += () => { if (Interlocked.Exchange(ref told, 1) == 0) try { BeginInvoke((Action)(() => { told = 0; Show_(); Greet(); })); } catch (InvalidOperationException) { told = 0; } };      // many changes at once are drawn once
+        app.Changed += () => { if (Interlocked.Exchange(ref told, 1) == 0) try { BeginInvoke((Action)(() => { told = 0; Show_(); Greet(); Unstick(); Names(); })); } catch (InvalidOperationException) { told = 0; } };      // many changes at once are drawn once
         Shown += (s, e) => { if (!Setup.Steps) Guide(true); app.Check(); app.Pictures(); new Thread(Setup.Tidy) { IsBackground = true }.Start(); if (chosen != null) app.Say = "This program is now version " + Setup.Mine + "."; };
     }
     static void Scale_() {      // as Windows is set, unless the window wouldn't fit on the screen then
@@ -85,6 +85,20 @@ class Window : Form {
     void Greet() {
         if (greeted || !Visible || !CanFocus || WindowState == FormWindowState.Minimized || app.Busy || app.Newest == null || app.Newest.NewSetup == "") return; greeted = true; string v = app.Newest.NewSetup;
         if (Card("OwO Craft " + v + " is out", "You have " + Setup.Mine + ". " + App.RenewText, true, Home + "/releases/tag/v" + v, "Later", "Update now")) app.Renew(); else { app.Later = true; Show_(); }
+    }
+    // Once after starting too: the launcher keeps one of our mods at an old version (Launcher.cs)
+    bool looked;
+    void Unstick() {
+        if (looked || !Visible || !CanFocus || WindowState == FormWindowState.Minimized || app.Busy || !app.Settled || app.Newest != null && app.Newest.NewSetup != "" && !greeted) return; looked = true;
+        var rows = app.Rows(); var mods = rows.Select(r => r.Mod).ToList(); var pins = Launcher.Pins(app.Game, rows.Where(r => r.Here.There).Select(r => r.Mod)); if (pins.Count == 0) return;
+        string what = string.Join(" and ", pins.Select(p => p.Mod.Name)), one = pins.Count == 1 ? "it" : "them", text = "The RavenCraft launcher keeps " + string.Join(" and ", pins.Select(p => p.Mod.Name + " at " + p.Tag)) + ". Updating or reinstalling " + one + " there puts that old version back, even over a newer one.\n\nOwO Craft can take " + one + " off the launcher's list. The mod itself stays, and you update " + one + " here from then on.";
+        for (string yes = "Fix it"; Card("The launcher holds on", (Launcher.Open ? "Please close the launcher first.\n\n" : "") + text, false, null, "Not now", yes); yes = "Try again") {
+            if (Launcher.Open) continue; try { Launcher.Loose(app.Game, pins, mods); app.Say = "The launcher leaves " + what + " alone now. Update " + one + " here from now on."; } catch (Exception e) { app.Say = Setup.Say(e); } Show_(); return;
+        }
+    }
+    bool named;      // and folders of our addons that the game doesn't load, because of their name
+    void Names() {
+        if (named || !looked || !Visible || !CanFocus || WindowState == FormWindowState.Minimized || app.Busy || !app.Settled) return; named = true; string s = app.Wrong; if (s != "" && Card("Folder names", s, false, null, "Not now", "Rename")) app.Rename();
     }
     // How to install, step by step: see Steps.cs. What comes next is read from how things stand, so it follows whatever somebody does
     Ghost ghost; readonly System.Windows.Forms.Timer beat = new System.Windows.Forms.Timer { Interval = 100 }; bool alone, been; DateTime done; int beats; [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr w);

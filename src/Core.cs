@@ -115,7 +115,7 @@ static partial class Setup {
 #if NEWER
     public const string Mine = "9.9";      // for the tests: a newer version of this program
 #else
-    public const string Mine = "1.4.2";      // or "1.4.1", see newest.txt in Newest()
+    public const string Mine = "1.4.3";      // or "1.4.1", see newest.txt in Newest()
 #endif
     public const string Four = Mine + ".0";      // Windows wants four numbers: with a Mine of three only ".0"
     public static string Feedback { get {      // a new post on GitHub, begun already; nothing is sent until they press the button there

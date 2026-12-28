@@ -17,6 +17,16 @@ using System.Threading;
 // ---- just enough JSON: objects are dictionaries, lists are lists, numbers double
 static class Json {
     public static object Read(string s) { int i = 0; object o = Value(s, ref i, 0); Skip(s, ref i); if (i != s.Length) throw new FormatException(); return o; }
+    // The same text without the items of a list, or the entry of an object, in one of its members. The rest stays as it was written
+    public static string Without(string s, string member, Func<object, bool> item, string entry) {
+        for (;;) {
+            int i = 0, from = -1; Skip(s, ref i); if (s[i] != '{') throw new FormatException(); ++i;
+            for (;;) { Skip(s, ref i); if (s[i] == '}') break; if (s[i] == ',') { ++i; continue; } string k = Text(s, ref i); Skip(s, ref i); if (s[i++] != ':') throw new FormatException(); Skip(s, ref i); if (k == member) { from = i; break; } Value(s, ref i, 1); }
+            if (from < 0 || s[from] != (item != null ? '[' : '{')) return s; i = from + 1; char end = item != null ? ']' : '}'; var at = new List<int[]>(); int hit = -1;
+            for (;;) { Skip(s, ref i); if (s[i] == end) break; if (s[i] == ',') { ++i; continue; } int a = i; string k = null; if (item == null) { k = Text(s, ref i); Skip(s, ref i); ++i; } object v = Value(s, ref i, 2); if (hit < 0 && (item != null ? item(v) : k == entry)) hit = at.Count; at.Add(new[] { a, i }); }
+            if (hit < 0) return s; s = hit + 1 < at.Count ? s.Remove(at[hit][0], at[hit + 1][0] - at[hit][0]) : hit > 0 ? s.Remove(at[hit - 1][1], at[hit][1] - at[hit - 1][1]) : s.Remove(at[0][0], at[0][1] - at[0][0]);
+        }
+    }
     static void Skip(string s, ref int i) { while (i < s.Length && " \t\r\n\uFEFF".IndexOf(s[i]) >= 0) ++i; }
     static object Value(string s, ref int i, int deep) {
         Skip(s, ref i); if (i >= s.Length || deep > 20) throw new FormatException(); char c = s[i];
@@ -33,7 +43,7 @@ static class Json {
 class Need { public string Name, File, Url; }
 class Part { public string Name, Asset, Print; }      // a file that goes next to WoW.exe: from the zip, or a file of its own on the release page
 class Mod {
-    public string Id, Name, Kind, Category, Text, By, Repo, Branch = "", Asset = "", Tag = ""; public bool Ticked; public List<string> Folders = new List<string>(), Needs = new List<string>(); public List<Part> Files = new List<Part>();
+    public string Id, Name, Kind, Category, Text, By, Repo, Branch = "", Asset = "", Tag = "", Steady = ""; public bool Ticked; public List<string> Folders = new List<string>(), Needs = new List<string>(); public List<Part> Files = new List<Part>();
     public bool Client { get { return Kind == "client"; } } public bool Own { get { return Id == "tails" || Id == "worgen"; } }      // OwO Tails and its worgen have code of their own (Core.cs, Worgen.cs)
     public string Page { get { return Web.Hub + Repo; } }
 }
@@ -48,7 +58,7 @@ static class Catalog {
         var all = new List<Mod>(); needs = new Dictionary<string, Need>(); Dictionary<string, object> top; try { top = (Dictionary<string, object>)Json.Read(text); } catch (Exception) { return all; }
         object o; if (top.TryGetValue("needs", out o) && o is Dictionary<string, object>) foreach (var n in (Dictionary<string, object>)o) { var d = n.Value as Dictionary<string, object>; if (d != null && Dll.IsMatch(S(d, "file")) && S(d, "url").StartsWith("https://github.com/")) needs[n.Key] = new Need { Name = n.Key, File = S(d, "file"), Url = S(d, "url") }; }
         foreach (var x in L(top, "mods").OfType<Dictionary<string, object>>()) {
-            var m = new Mod { Id = S(x, "id"), Name = S(x, "name"), Kind = S(x, "kind"), Category = S(x, "category"), Text = S(x, "text"), By = S(x, "by"), Repo = S(x, "repo"), Branch = S(x, "branch"), Asset = S(x, "asset"), Tag = S(x, "tag"), Ticked = x.ContainsKey("ticked") && true.Equals(x["ticked"]) };
+            var m = new Mod { Id = S(x, "id"), Name = S(x, "name"), Kind = S(x, "kind"), Category = S(x, "category"), Text = S(x, "text"), By = S(x, "by"), Repo = S(x, "repo"), Branch = S(x, "branch"), Asset = S(x, "asset"), Tag = S(x, "tag"), Steady = S(x, "steady"), Ticked = x.ContainsKey("ticked") && true.Equals(x["ticked"]) };
             m.Folders = L(x, "folders").OfType<string>().ToList(); m.Needs = L(x, "needs").OfType<string>().ToList(); foreach (var f in L(x, "files").OfType<Dictionary<string, object>>()) m.Files.Add(new Part { Name = S(f, "name"), Asset = S(f, "asset"), Print = S(f, "sha256").ToLowerInvariant() });
             bool good = Regex.IsMatch(m.Id, "^[a-z0-9-]{1,40}$") && m.Name != "" && (m.Kind == "addon" || m.Kind == "client") && Repo.IsMatch(m.Repo) && all.All(y => y.Id != m.Id) && m.Folders.All(f => Name.IsMatch(f) && !f.EndsWith(".") && !f.StartsWith("Blizzard_", StringComparison.OrdinalIgnoreCase)) && m.Files.All(f => Dll.IsMatch(f.Name) && Regex.IsMatch(f.Print, "^[0-9a-f]{64}$") && Regex.IsMatch(f.Asset, @"^[\w.-]{0,80}$"))
                 && Regex.IsMatch(m.Branch, @"^[\w.-]{0,60}$") && Regex.IsMatch(m.Asset, @"^[\w.{}-]{0,80}$") && Regex.IsMatch(m.Tag, @"^[\w.-]{0,60}$");
@@ -90,6 +100,17 @@ static class Catalog {
         else if (!h.Ours && !h.Copy && files.Count == m.Files.Count && m.Files.Count > 0 && files.All(f => Print(File.ReadAllBytes(Setup.In(game, f.Name))) == f.Print)) { h.Shown = m.Tag.TrimStart('v'); if (m.Folders.Count == 0 && files.All(f => Setup.Listed(game, f.Name))) { h.Ours = true; h.Token = m.Tag; } }      // the very same file: no need to ask
         return h;
     }
+
+    // ---- folders with another name than their .toc, such as RollFor-main: the game doesn't load those. Only addons of ours, and only if it is clear what it should be. Pairs: how it is called, how it should be
+    public static List<string[]> Misnamed(string game, IEnumerable<Mod> mods) {
+        var all = new List<string[]>(); string root = Setup.In(game, "Interface\\AddOns"); if (game == "" || !Directory.Exists(root)) return all; var ours = mods.SelectMany(m => m.Id == "tails" ? new List<string> { "OwOTails" } : m.Folders).Distinct().ToList();
+        foreach (string f in Directory.GetDirectories(root)) try {
+            if (Link(f)) continue; string name = Path.GetFileName(f); var tocs = Directory.GetFiles(f).Where(x => x.EndsWith(".toc", StringComparison.OrdinalIgnoreCase)).Select(x => Regex.Replace(Path.GetFileNameWithoutExtension(x), "_(Turtle|ClassicAPI)$", "", RegexOptions.IgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            string to = tocs.Count == 1 ? ours.FirstOrDefault(x => x.Equals(tocs[0], StringComparison.OrdinalIgnoreCase)) : null; if (to != null && !to.Equals(name, StringComparison.OrdinalIgnoreCase) && !Has(Addon(game, to))) all.Add(new[] { name, to });
+        } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        return all.Where(x => all.Count(y => y[1] == x[1]) == 1).OrderBy(x => x[1]).ToList();      // two that want the same name: nobody knows which one
+    }
+    public static void Rename(string game, string[] pair) { if (Has(Addon(game, pair[1]))) throw new Problem("There is a folder " + pair[1] + " already."); Shift(Path.Combine(Setup.In(game, "Interface\\AddOns"), pair[0]), Path.Combine(Setup.In(game, "Interface\\AddOns"), pair[1])); }
 
     // ---- installing. Everything is fetched, checked and unpacked beside the game first; then it changes places with what was there. If anything fails, that comes back
     static bool Junk(string p) { return p.Split('/').Any(x => x.StartsWith(".git") || x == ".vscode" || x == "__MACOSX" || x == ".DS_Store"); }
@@ -159,13 +180,18 @@ static class Catalog {
 class Row { public Mod Mod; public Here Here; public string Status = "", Newest = "", Meta = "", Lack = ""; public bool Want, Can, Update, Take, Warn, Given; }      // Take: there, but not from us. Given: ticked for somebody new, unless they take it out
 class App {
     public string Game = "", Trouble = "", Say = "", ZipFrom = "web"; public State Tails = new State(); public Release Newest; public List<Mod> Mods = new List<Mod>(); List<Banner> usual = new List<Banner>(), early = new List<Banner>(); Release last; public bool Busy, Over; public int Bar; public event Action Changed;
-    Dictionary<string, Need> needs = new Dictionary<string, Need>(); readonly Dictionary<string, Here> here = new Dictionary<string, Here>(); readonly Dictionary<string, string> newest = new Dictionary<string, string>(); readonly Dictionary<string, bool> want = new Dictionary<string, bool>(); int asked; bool list, went;
+    Dictionary<string, Need> needs = new Dictionary<string, Need>(); readonly Dictionary<string, Here> here = new Dictionary<string, Here>(); readonly Dictionary<string, string> newest = new Dictionary<string, string>(); readonly Dictionary<string, bool> want = new Dictionary<string, bool>(); int asked; bool list, went; List<string[]> wrong = new List<string[]>();
     void Tell() { var c = Changed; if (c != null) c(); }
     public void Choose(string g) { lock (this) { if (Busy || g == Game) return; Game = g; want.Clear(); went = false; Say = ""; Bar = 0; } Look(); }
     public void Look() {
-        string g = Game; State s; var h = new Dictionary<string, Here>(); List<Mod> all; Dictionary<string, Need> n; lock (this) { all = Mods; n = needs; }
-        try { s = Setup.Look(g); if (s.Problem == "") { var r = Catalog.Record(g); foreach (var m in all) h[m.Id] = Catalog.Look(g, m, s, r, n); } } catch (Exception e) { s = new State { Problem = Setup.Say(e) }; }
-        lock (this) { if (g != Game) return; Tails = s; here.Clear(); foreach (var x in h) here[x.Key] = x.Value; } Tell();
+        string g = Game; State s; var h = new Dictionary<string, Here>(); var w = new List<string[]>(); List<Mod> all; Dictionary<string, Need> n; lock (this) { all = Mods; n = needs; }
+        try { s = Setup.Look(g); if (s.Problem == "") { var r = Catalog.Record(g); foreach (var m in all) h[m.Id] = Catalog.Look(g, m, s, r, n); w = Catalog.Misnamed(g, all); } } catch (Exception e) { s = new State { Problem = Setup.Say(e) }; }
+        lock (this) { if (g != Game) return; Tails = s; wrong = w; here.Clear(); foreach (var x in h) here[x.Key] = x.Value; } Tell();
+    }
+    public string Wrong { get { lock (this) return wrong.Count == 0 ? "" : string.Join("\n", wrong.Select(x => x[0] + " \u2192 " + x[1])) + "\n\nThe game only loads an addon if its folder has the same name as the .toc file in it. OwO Craft can rename " + (wrong.Count == 1 ? "it." : "them."); } }
+    public void Rename() {
+        List<string[]> l; string g = Game; lock (this) l = wrong; if (l.Count == 0) return;
+        Work(step => { var good = new List<string>(); var bad = new List<string>(); foreach (var x in l) try { Catalog.Rename(g, x); good.Add(x[1]); } catch (Exception e) { bad.Add(x[0] + ": " + Setup.Say(e).Split('\n')[0]); } string s = good.Count == 0 ? "" : string.Join(", ", good) + (good.Count == 1 ? " has its right name now." : " have their right names now.") + " If the game is open, restart it."; if (bad.Count > 0) throw new Problem((s + "\n" + string.Join("\n", bad)).Trim()); return s; }, false);
     }
     static void Start(Action a, bool back) { new Thread(() => a()) { IsBackground = back }.Start(); }
     public void Check() {      // everything on GitHub: OwO Tails, the list, and the newest version of each mod, a few at a time
