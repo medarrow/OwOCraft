@@ -54,6 +54,7 @@ The mods are not part of this program; it only knows where they are. Thanks to e
 | [Discord Emoji](https://github.com/medarrow/DiscordEmoji) | Discord emoji, server emotes and message reactions in chat. | ClassicAPI |
 | [WIIIUI](https://github.com/medarrow/WIIIUI) | A Warcraft III interface for the whole game. |  |
 | [WIIIUI Raid Frames](https://github.com/medarrow/WIIIUI_RaidFrames) | Party and raid frames in the style of Warcraft III, in three sizes, with hunter prompts. Type /wc3rf. |  |
+| [WIIIUI Top Bar](https://github.com/medarrow/WIIIUI_TopBar) | Warcraft III's top bar: menu buttons, a day and night clock, and your gold, supplies and upkeep. New, and not tried in the real game yet. Type /wc3tb. |  |
 | [RollFor](https://github.com/medarrow/RollFor-RavenCraft) | Soft reserves, rolling and master loot, with a boss list and self-award. |  |
 | [Turtle Calendar](https://github.com/medarrow/TurtleCalendar-RavenCraft) | Raid resets, phase openings and the lockouts of all your characters. |  |
 | [AutoAreaLoot](https://github.com/medarrow/AutoAreaLoot-RavenCraft) | Loots the corpses around you too, and waits when you are the master looter. | ClassicAPI |
